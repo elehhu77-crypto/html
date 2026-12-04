@@ -75,7 +75,7 @@ async function boot(){
 
 function shell(){
  const m=memberships.find(x=>x.merchant_id===mid);
- const tabs={overview:"نظرة عامة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
+ const tabs={overview:"نظرة عامة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
  app.innerHTML=`<header><h1>LibyaPay Hub</h1><div class="row" style="margin:0;flex:none">
  ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b>${esc(m?.merchants.display_name||"")}</b>`}
  <span class="mu ltr">${esc(user.email)}</span><button class="btn" id="out">خروج</button></div></header>
@@ -116,7 +116,13 @@ const views={
  },
  async links(){
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
-  return `<div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ"],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td></tr>`))}</div>`;
+  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ (اتركه فارغاً لمبلغ مفتوح)"><select id="lc"><option>LYD</option><option>USD</option><option>EUR</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
+  <div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
+ },
+ async keys(){
+  const r=await q(sb.rpc("list_api_keys",{p_merchant:mid}));
+  return `<div class="card"><b>إنشاء مفتاح API</b><div class="row" style="margin-top:10px"><input id="kl" placeholder="اسم المفتاح"><select id="ke"><option value="test">تجريبي (test)</option><option value="live">حقيقي (live)</option></select><button class="btn pr" id="kb">إنشاء</button></div><div id="kr"></div></div>
+  <div class="card">${table(["الاسم","البادئة","البيئة","آخر استخدام","الحالة","أُنشئ",""],r.map(k=>`<tr><td>${esc(k.label)}</td><td class="ltr">${esc(k.key_prefix)}…</td><td>${esc(k.environment)}</td><td>${dt(k.last_used_at)}</td><td>${k.revoked_at?tag("disabled"):tag("active")}</td><td>${dt(k.created_at)}</td><td>${k.revoked_at?"":`<button class="btn" data-rk="${k.id}">إلغاء</button>`}</td></tr>`))}<p class="mu">المفتاح الكامل يظهر مرة واحدة عند الإنشاء ولا يمكن استرجاعه لاحقاً.</p></div>`;
  },
  async refunds(){
   const r=await q(sb.from("refunds").select("*,payments(merchant_order_id,currency)").eq("merchant_id",mid).order("created_at",{ascending:false}));
@@ -167,8 +173,38 @@ async function detail(id){
   box.scrollIntoView({behavior:"smooth"});
  }catch(e){box.innerHTML=`<div class="card err">${esc(e.message)}</div>`}
 }
-sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")loginView()});
-boot();
+const toMinor=(v,c)=>Math.round(parseFloat(v)*(c==="LYD"?1000:100));
+const copyBtn=t=>`<div class="row" style="margin-top:8px"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
+function bindActions(){
+ if(tab==="links"){
+  $("#lb").onclick=async()=>{
+   const c=$("#lc").value,a=$("#la").value,box=$("#lr");
+   const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:a?toMinor(a,c):null,p_currency:c});
+   if(error)return box.innerHTML=`<div class="err">${esc(error.message)}</div>`;
+   const url=location.origin+location.pathname+"?pay="+data;
+   box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
+  };
+  document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render()});
+ }
+ if(tab==="keys"){
+  $("#kb").onclick=async()=>{
+   const {data,error}=await sb.rpc("create_api_key",{p_merchant:mid,p_label:$("#kl").value,p_environment:$("#ke").value});
+   if(error)return $("#kr").innerHTML=`<div class="err">${esc(error.message)}</div>`;
+   $("#kr").innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ المفتاح الآن، لن يظهر مرة أخرى:</p>${copyBtn(data)}`;
+  };
+  document.querySelectorAll("[data-rk]").forEach(b=>b.onclick=async()=>{if(!confirm("إلغاء هذا المفتاح نهائياً؟"))return;const {error}=await sb.rpc("revoke_api_key",{p_key:b.dataset.rk});if(error)alert(error.message);else render()});
+ }
+}
+const _render=render;render=async function(){await _render();bindActions()};
+
+async function payView(tok){
+ const {data,error}=await sb.rpc("get_payment_link_public",{p_token:tok});
+ const l=data&&data[0];
+ app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${error||!l?`<p class="err">رابط الدفع غير صالح.</p>`:`<p class="mu">${esc(l.merchant_name)}</p><h2>${esc(l.title||"دفعة")}</h2><p style="font-size:24px"><b>${l.amount_minor?money(l.amount_minor,l.currency):"أدخل المبلغ"}</b></p><p>${tag(l.status)}</p>${l.status==="active"?`<p class="mu">بوابة الدفع الفعلية لم تُربط بمزوّد بعد.</p>`:`<p class="err">هذا الرابط غير متاح للدفع.</p>`}`}</div>`;
+}
+sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
+const payTok=new URLSearchParams(location.search).get("pay");
+payTok?payView(payTok):boot();
 </script>
 </body>
 </html>
