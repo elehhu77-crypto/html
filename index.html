@@ -75,7 +75,7 @@ async function boot(){
 
 function shell(){
  const m=memberships.find(x=>x.merchant_id===mid);
- const tabs={overview:"نظرة عامة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
+ const tabs={overview:"نظرة عامة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
  app.innerHTML=`<header><h1>LibyaPay Hub</h1><div class="row" style="margin:0;flex:none">
  ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b>${esc(m?.merchants.display_name||"")}</b>`}
  <span class="mu ltr">${esc(user.email)}</span><button class="btn" id="out">خروج</button></div></header>
@@ -118,6 +118,18 @@ const views={
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
   return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ (اتركه فارغاً لمبلغ مفتوح)"><select id="lc"><option>LYD</option><option>USD</option><option>EUR</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
   <div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
+ },
+ async mcp(){
+  const u=SB_URL+"/functions/v1/mcp";
+  const blk=(t,c)=>`<p><b>${t}</b></p><pre>${esc(c)}</pre>`;
+  return `<div class="card"><b>سيرفر MCP</b><p class="mu">أنشئ مفتاح API من تبويب «مفاتيح API» ثم ضعه مكان <span class="ltr">lpk_...</span>. المفتاح يحدد التاجر والصلاحيات، ويمكن إلغاؤه في أي وقت.</p>
+  <p>الرابط:</p>${copyBtn(u)}
+  ${blk("تطبيق Claude (موصّل مخصص) — ضع هذا الرابط وليس غيره، واترك حقول OAuth فارغة",u+"?key=lpk_...")}
+  <p class="mu">هذا الرابط يحتوي مفتاحك، فعامله ككلمة سر ولا تشاركه. عند تسريبه ألغِ المفتاح من تبويب «مفاتيح API».</p>
+  ${blk("Claude Code",`claude mcp add --transport http libyapay ${u} --header "Authorization: Bearer lpk_..."`)}
+  ${blk("Claude Desktop (claude_desktop_config.json)",JSON.stringify({mcpServers:{libyapay:{command:"npx",args:["-y","mcp-remote",u,"--header","Authorization:${AUTH}"],env:{AUTH:"Bearer lpk_..."}}}},null,2))}
+  ${blk("اختبار سريع (curl)",`curl -X POST ${u} \\\n  -H "Authorization: Bearer lpk_..." \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`)}
+  <p class="mu">الأدوات: whoami, overview, list_payments, get_payment, list_refunds, list_providers, list_payment_links, create_payment_link, disable_payment_link.</p></div>`;
  },
  async keys(){
   const r=await q(sb.rpc("list_api_keys",{p_merchant:mid}));
