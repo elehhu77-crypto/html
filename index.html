@@ -2,31 +2,98 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a7a5a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <title>LibyaPay Hub — لوحة التاجر</title>
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#66788a;--bd:#e1e7ed;--pr:#0a7a5a;--ok:#0a7a5a;--wa:#b7791f;--er:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1519;--card:#18212a;--tx:#e8eef3;--mu:#8fa3b5;--bd:#27343f;--pr:#2fbf94;--ok:#2fbf94;--wa:#e0a84a;--er:#ef6a5b}}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--tx)}
-header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap}
-h1{font-size:18px;margin:0;color:var(--pr)}main{max-width:1100px;margin:0 auto;padding:16px}
-nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
-nav button,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
-nav button.on,.btn.pr{background:var(--pr);color:#fff;border-color:var(--pr)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.stat b{display:block;font-size:22px;margin-top:4px}.stat span{color:var(--mu);font-size:13px}
-.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}
-tr.cl{cursor:pointer}tr.cl:hover{background:var(--bg)}
-.tag{padding:2px 9px;border-radius:99px;font-size:12px;background:var(--bg);border:1px solid var(--bd)}
+:root{--bg:#f1f5f4;--card:#fff;--tx:#14202b;--mu:#66788a;--bd:#e3e9ee;--pr:#0a7a5a;--pr2:#e3f3ed;--ok:#0a7a5a;--wa:#b7791f;--er:#c0392b;--sh:0 1px 2px rgba(16,32,43,.05),0 6px 18px rgba(16,32,43,.05);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1216;--card:#16202a;--tx:#e8eef3;--mu:#8fa3b5;--bd:#25323d;--pr:#2fbf94;--pr2:#14332b;--ok:#2fbf94;--wa:#e0a84a;--er:#ef6a5b;--sh:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-y;overflow-x:hidden;overscroll-behavior:none;width:100%}
+body{margin:0;width:100%;min-height:100vh;min-height:100dvh;overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--tx);-webkit-user-select:none;user-select:none;line-height:1.5}
+input,pre,.sel,.ltr{-webkit-user-select:text;user-select:text}
+button{touch-action:manipulation}
+/* header */
+header{position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:calc(10px + var(--sat)) 14px 10px;background:var(--card);border-bottom:1px solid var(--bd)}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.logo{width:32px;height:32px;border-radius:10px;background:var(--pr);color:#fff;display:grid;place-items:center;font-weight:700;font-size:16px;flex:none}
+h1{font-size:17px;margin:0;color:var(--tx);white-space:nowrap}
+.hr{display:flex;align-items:center;gap:8px;min-width:0}
+.hr select{width:auto;max-width:150px;min-height:38px;padding:6px 10px}
+.mn{font-size:13px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.em{font-size:12px}
+.btn.ic{min-height:38px;width:38px;padding:0;display:grid;place-items:center;border-radius:12px}
+.btn.ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:1100px;margin:0 auto;padding:14px 14px calc(92px + var(--sab))}
+/* buttons / inputs */
+.btn,nav.tabs button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 16px;min-height:44px;border-radius:12px;cursor:pointer;font:inherit;font-weight:600;white-space:nowrap}
+.btn:active,.bn button:active,.sg button:active{transform:scale(.97)}
+.btn.pr,nav.tabs button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+.btn:disabled{opacity:.55}
+input,select{font:inherit;font-size:16px;min-height:46px;padding:9px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:100%;outline:none}
+input:focus,select:focus{border-color:var(--pr);box-shadow:0 0 0 3px var(--pr2)}
+.row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+/* cards */
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid>.card{margin-bottom:0}
+.grid+.card,.grid+.row{margin-top:14px}
+.stat span{color:var(--mu);font-size:12.5px}.stat b{display:block;font-size:21px;margin-top:6px;word-break:break-word}
+.mu{color:var(--mu)}.err{color:var(--er);margin:8px 0}
+.ctr{max-width:400px;width:calc(100% - 32px);margin:10dvh auto 0;padding:24px 20px}
+.ctr h1{font-size:24px;color:var(--pr);margin-bottom:4px}
+pre{background:var(--bg);padding:12px;border-radius:12px;direction:ltr;text-align:left;font-size:12px;white-space:pre-wrap;word-break:break-all;overflow-x:hidden}
+.ltr{direction:ltr;unicode-bidi:embed}
+.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--bd)}
 .s-succeeded,.s-active,.s-paid,.s-processed{color:var(--ok)}.s-failed,.s-rejected,.s-disabled,.s-suspended{color:var(--er)}
 .s-pending,.s-requires_action,.s-created,.s-testing,.s-requested,.s-under_review,.s-processing,.s-approved{color:var(--wa)}
-input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);width:100%}
-.row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
-.mu{color:var(--mu)}.err{color:var(--er);margin:8px 0}.ctr{max-width:380px;margin:12vh auto}
-pre{background:var(--bg);padding:10px;border-radius:8px;overflow:auto;direction:ltr;text-align:left;font-size:12px}
-.ltr{direction:ltr;unicode-bidi:embed}
+#view{animation:fi .22s ease-out}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#view{animation:none}.sheet .pn,.sheet .bd{transition:none}}
+/* tables */
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}
+tr.cl{cursor:pointer}
+/* tabs / bottom nav */
+nav.tabs{display:none;gap:6px;overflow-x:auto;margin-bottom:14px}
+.bn{position:fixed;bottom:0;left:0;right:0;z-index:40;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + var(--sab))}
+.bn button{flex:1;min-width:0;background:none;border:0;color:var(--mu);font:inherit;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0;cursor:pointer}
+.bn .i{display:grid;place-items:center;width:54px;height:30px;border-radius:15px;transition:background .15s}
+.bn svg,.sg svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bn button.on{color:var(--pr)}.bn button.on .i{background:var(--pr2)}
+.sheet{position:fixed;inset:0;z-index:50;pointer-events:none}
+.sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .2s}
+.sheet .pn{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:10px 14px calc(18px + var(--sab));transform:translateY(100%);transition:transform .25s ease;max-height:78dvh;overflow-y:auto}
+.sheet.on{pointer-events:auto}.sheet.on .bd{opacity:1}.sheet.on .pn{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bd);margin:0 auto 14px}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sg button{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:14px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;text-align:right}
+.sg button.on{background:var(--pr2);color:var(--pr);border-color:var(--pr)}
+.sheet .em2{text-align:center;margin:14px 0 0;font-size:12px}
+/* mobile: tables become cards, no sideways scroll */
+@media(max-width:819px){
+ .tw{overflow:visible}
+ table,tbody,tr,td{display:block;width:100%}
+ thead{display:none}
+ tr{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:4px 14px;margin-bottom:10px}
+ td{display:flex;justify-content:space-between;align-items:center;gap:14px;border:0;border-bottom:1px dashed var(--bd);padding:9px 0;white-space:normal;text-align:left;word-break:break-word}
+ td:last-child{border-bottom:0}
+ td:empty{display:none}
+ td[data-label]::before{content:attr(data-label);color:var(--mu);font-size:12.5px;flex:none;text-align:right}
+ td.ltr{flex-direction:row-reverse}
+ .em{display:none}
+}
+@media(min-width:820px){
+ .bn,.sheet{display:none}
+ nav.tabs{display:flex}
+ main{padding-bottom:30px}
+ .grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+ .ctr{margin-top:12vh}
+}
 </style>
 </head>
 <body>
@@ -75,21 +142,45 @@ async function boot(){
  shell();
 }
 
+const IC={
+overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v3"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',
+payments:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>',
+links:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+admin:'<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/>',
+more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+out:'<path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+refunds:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+keys:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/>',
+mcp:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6M9 12h6M9 15h3"/>',
+providers:'<path d="M3 9l9-5 9 5-9 5z"/><path d="M3 14l9 5 9-5"/>',
+webhooks:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+audit:'<path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+account:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'};
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg>`;
+
 function shell(){
  const m=memberships.find(x=>x.merchant_id===mid);
  const tabs={overview:"نظرة عامة",wallet:"المحفظة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
  if(isAdmin)tabs.admin="إدارة السحب";
  const allowed=m?tabs:(isAdmin?{admin:tabs.admin}:{});
  if(!allowed[tab])tab=Object.keys(allowed)[0]||tab;
- const hasTabs=Object.keys(allowed).length>0;
- app.innerHTML=`<header><h1>LibyaPay Hub</h1><div class="row" style="margin:0;flex:none">
- ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b>${esc(m?.merchants.display_name||"")}</b>`}
- <span class="mu ltr">${esc(user.email)}</span><button class="btn" id="out">خروج</button></div></header>
- <main>${hasTabs?`<nav>${Object.entries(allowed).map(([k,v])=>`<button data-t="${k}" class="${k===tab?"on":""}">${v}</button>`).join("")}</nav><div id="view">جاري التحميل…</div>`
- :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>`;
+ const keys=Object.keys(allowed),hasTabs=keys.length>0;
+ let main=["overview","wallet","payments","links"].filter(k=>allowed[k]);
+ if(!main.length)main=keys.slice(0,4);
+ const rest=keys.filter(k=>!main.includes(k));
+ const bn=hasTabs?`<nav class="bn">${main.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}"><span class="i">${ico(k)}</span><span>${allowed[k]}</span></button>`).join("")}${rest.length?`<button id="mo" class="${rest.includes(tab)?"on":""}"><span class="i">${ico("more")}</span><span>المزيد</span></button>`:""}</nav>
+ <div class="sheet" id="sh"><div class="bd"></div><div class="pn"><div class="grab"></div><div class="sg">${rest.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${ico(k)}<span>${allowed[k]}</span></button>`).join("")}</div><p class="mu ltr em2">${esc(user.email)}</p></div></div>`:"";
+ app.innerHTML=`<header><div class="brand"><span class="logo">L</span><h1>LibyaPay Hub</h1></div><div class="hr">
+ ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b class="mn">${esc(m?.merchants.display_name||"")}</b>`}
+ <span class="mu ltr em">${esc(user.email)}</span><button class="btn ic" id="out" aria-label="خروج">${ico("out")}</button></div></header>
+ <main>${hasTabs?`<nav class="tabs">${keys.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${allowed[k]}</button>`).join("")}</nav><div id="view">جاري التحميل…</div>`
+ :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>${bn}`;
  $("#out").onclick=async()=>{await sb.auth.signOut();loginView()};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
- document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell();window.scrollTo(0,0)});
+ if($("#mo"))$("#mo").onclick=()=>$("#sh").classList.add("on");
+ if($("#sh"))$("#sh .bd").onclick=()=>$("#sh").classList.remove("on");
  if(hasTabs)render();
 }
 
@@ -292,6 +383,11 @@ async function payView(tok){
  app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${error||!l?`<p class="err">رابط الدفع غير صالح.</p>`:`<p class="mu">${esc(l.merchant_name)}</p><h2>${esc(l.title||"دفعة")}</h2><p style="font-size:24px"><b>${l.amount_minor?money(l.amount_minor,l.currency):"أدخل المبلغ"}</b></p><p>${tag(l.status)}</p>${l.status==="active"?`<p class="mu">بوابة الدفع الفعلية لم تُربط بمزوّد بعد.</p>`:`<p class="err">هذا الرابط غير متاح للدفع.</p>`}`}</div>`;
 }
 sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
+
+function labelCells(){document.querySelectorAll("table").forEach(t=>{const hs=[...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(hs[i]&&!td.dataset.label)td.dataset.label=hs[i]}))})}
+new MutationObserver(labelCells).observe(app,{childList:true,subtree:true});
+["gesturestart","gesturechange","gestureend"].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault()));
+document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 const payTok=new URLSearchParams(location.search).get("pay");
 payTok?payView(payTok):boot();
 </script>
