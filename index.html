@@ -94,6 +94,10 @@ nav.tabs{display:none;gap:6px;overflow-x:auto;margin-bottom:14px}
  .grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
  .ctr{margin-top:12vh}
 }
+#ptr{position:fixed;top:calc(var(--sat) + 58px);left:50%;margin-left:-20px;width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--bd);box-shadow:0 4px 14px rgba(0,0,0,.18);display:grid;place-items:center;z-index:35;opacity:0;transform:translateY(-70px);pointer-events:none;color:var(--pr)}
+#ptr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ptr.spin svg{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -176,7 +180,7 @@ function shell(){
  <span class="mu ltr em">${esc(user.email)}</span><button class="btn ic" id="out" aria-label="خروج">${ico("out")}</button></div></header>
  <main>${hasTabs?`<nav class="tabs">${keys.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${allowed[k]}</button>`).join("")}</nav><div id="view">جاري التحميل…</div>`
  :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>${bn}`;
- $("#out").onclick=async()=>{await sb.auth.signOut();loginView()};
+ $("#out").onclick=async()=>{await sb.auth.signOut();cclear();loginView()};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell();window.scrollTo(0,0)});
  if($("#mo"))$("#mo").onclick=()=>$("#sh").classList.add("on");
@@ -184,10 +188,27 @@ function shell(){
  if(hasTabs)render();
 }
 
-async function render(){
- const v=$("#view");
- try{v.innerHTML=await views[tab]();}catch(e){v.innerHTML=`<div class="card err">${esc(e.message)}</div>`}
- if(tab==="payments")bindPayments();
+const CK=()=>"lph:"+mid+":"+tab+(tab==="admin"?":"+adminFilter:"");
+const cget=()=>{try{return JSON.parse(sessionStorage.getItem(CK()))}catch(e){return null}};
+const cset=h=>{try{sessionStorage.setItem(CK(),JSON.stringify({h,p:tab==="payments"?payCache:null}))}catch(e){}};
+const cclear=()=>{try{Object.keys(sessionStorage).filter(k=>k.startsWith("lph:")).forEach(k=>sessionStorage.removeItem(k))}catch(e){}};
+function paint(h){const v=$("#view");if(!v)return;v.innerHTML=h;if(tab==="payments")bindPayments();bindActions()}
+let rtok=0;
+async function render(force){
+ const v=$("#view");if(!v)return;
+ const my=++rtok,t0=tab,m0=mid,c=force?null:cget();
+ if(c){if(t0==="payments")payCache=c.p||[];paint(c.h)}
+ try{
+  const h=await views[t0]();
+  if(my!==rtok||t0!==tab||m0!==mid)return;
+  cset(h);
+  if(!c)return paint(h);
+  if(t0==="payments")return bindPayments();
+  const ae=document.activeElement;
+  if(h!==c.h&&!(ae&&v.contains(ae)&&/INPUT|SELECT/.test(ae.tagName)))paint(h);
+ }catch(e){
+  if(my===rtok&&!c)v.innerHTML=`<div class="card err">${esc(e.message)}</div>`;
+ }
 }
 const q=async p=>{const {data,error}=await p;if(error)throw error;return data||[]};
 const pname=id=>providers[id]?.display_name||"—";
@@ -318,13 +339,14 @@ async function detail(id){
 const toMinor=(v,c)=>Math.round(parseFloat(v)*(c==="LYD"?1000:100));
 const copyBtn=t=>`<div class="row" style="margin-top:8px"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
 function withdrawDone(amount){
+ cclear();
  app.innerHTML=`<div class="card ctr" style="text-align:center"><div style="font-size:52px;color:var(--ok)">✔</div><h2>تم إرسال طلب السحب</h2><p><b>${amount}</b></p><p>تم استلام طلبك بنجاح، وسيتم إيداع المبلغ في حسابك المصرفي في أقل من 6 ساعات.</p><button class="btn pr" id="bk">العودة إلى المحفظة</button></div>`;
  $("#bk").onclick=()=>{tab="wallet";boot()};
 }
 const WERR={"Invalid status transition":"لا يمكن تنفيذ هذا الإجراء على الحالة الحالية.","Not authorized":"غير مصرّح لك.","Only a new request can be cancelled":"يمكن إلغاء الطلب الجديد فقط.","Request not found":"الطلب غير موجود.","Insufficient balance":"الرصيد غير كافٍ.","Invalid amount":"المبلغ غير صالح.","Invalid bank name":"اسم المصرف غير صالح.","Invalid account holder name":"اسم صاحب الحساب غير صالح.","Invalid account number":"رقم الحساب غير صالح.","Wallet is not available":"المحفظة غير متاحة للسحب.","Merchant is not active":"حساب التاجر غير نشط.","Only owner or admin can request withdrawals":"طلب السحب للمالك أو المدير فقط."};
 function bindActions(){
  if(tab==="admin"){
-  $("#af").onchange=e=>{adminFilter=e.target.value;render()};
+  $("#af").onchange=e=>{adminFilter=e.target.value;render(true)};
   document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=async()=>{
    const act=b.dataset.act;let note=null,ref=null;
    if(act==="pay"){ref=prompt("رقم / مرجع التحويل المصرفي:");if(ref===null)return;if(!ref.trim())return alert("أدخل مرجع التحويل.");}
@@ -332,14 +354,14 @@ function bindActions(){
    else if(!confirm("تأكيد الإجراء؟"))return;
    b.disabled=true;
    const {error}=await sb.rpc("admin_process_withdrawal",{p_request:b.dataset.wa,p_action:act,p_note:note||null,p_transfer_ref:ref||null});
-   if(error){alert(WERR[error.message]||error.message);b.disabled=false;}else render();
+   if(error){alert(WERR[error.message]||error.message);b.disabled=false;}else render(true);
   });
  }
  if(tab==="wallet"){
   document.querySelectorAll("[data-cw]").forEach(b=>b.onclick=async()=>{
    if(!confirm("إلغاء طلب السحب؟ سيعود المبلغ إلى رصيدك المتاح."))return;
    const {error}=await sb.rpc("cancel_withdrawal",{p_request:b.dataset.cw});
-   if(error)alert(WERR[error.message]||error.message);else render();
+   if(error)alert(WERR[error.message]||error.message);else render(true);
   });
  }
  if(tab==="wallet"&&$("#wb")){
@@ -364,7 +386,7 @@ function bindActions(){
    const url=location.origin+location.pathname+"?pay="+data;
    box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
   };
-  document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render()});
+  document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render(true)});
  }
  if(tab==="keys"){
   $("#kb").onclick=async()=>{
@@ -372,22 +394,36 @@ function bindActions(){
    if(error)return $("#kr").innerHTML=`<div class="err">${esc(error.message)}</div>`;
    $("#kr").innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ المفتاح الآن، لن يظهر مرة أخرى:</p>${copyBtn(data)}`;
   };
-  document.querySelectorAll("[data-rk]").forEach(b=>b.onclick=async()=>{if(!confirm("إلغاء هذا المفتاح نهائياً؟"))return;const {error}=await sb.rpc("revoke_api_key",{p_key:b.dataset.rk});if(error)alert(error.message);else render()});
+  document.querySelectorAll("[data-rk]").forEach(b=>b.onclick=async()=>{if(!confirm("إلغاء هذا المفتاح نهائياً؟"))return;const {error}=await sb.rpc("revoke_api_key",{p_key:b.dataset.rk});if(error)alert(error.message);else render(true)});
  }
 }
-const _render=render;render=async function(){await _render();bindActions()};
+
 
 async function payView(tok){
  const {data,error}=await sb.rpc("get_payment_link_public",{p_token:tok});
  const l=data&&data[0];
  app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${error||!l?`<p class="err">رابط الدفع غير صالح.</p>`:`<p class="mu">${esc(l.merchant_name)}</p><h2>${esc(l.title||"دفعة")}</h2><p style="font-size:24px"><b>${l.amount_minor?money(l.amount_minor,l.currency):"أدخل المبلغ"}</b></p><p>${tag(l.status)}</p>${l.status==="active"?`<p class="mu">بوابة الدفع الفعلية لم تُربط بمزوّد بعد.</p>`:`<p class="err">هذا الرابط غير متاح للدفع.</p>`}`}</div>`;
 }
-sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
+sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")cclear();if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
 
 function labelCells(){document.querySelectorAll("table").forEach(t=>{const hs=[...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(hs[i]&&!td.dataset.label)td.dataset.label=hs[i]}))})}
 new MutationObserver(labelCells).observe(app,{childList:true,subtree:true});
 ["gesturestart","gesturechange","gestureend"].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault()));
 document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+(function(){
+ const p=document.createElement("div");p.id="ptr";p.innerHTML='<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';document.body.appendChild(p);
+ const svg=p.firstChild;let sy=0,dy=0,on=false,busy=false;
+ const set=pos=>{p.style.transform="translateY("+(pos-50)+"px)";p.style.opacity=Math.min(pos/45,1);svg.style.transform="rotate("+pos*4+"deg)"};
+ const hide=()=>{p.style.transition="transform .2s,opacity .2s";p.style.transform="translateY(-70px)";p.style.opacity=0;setTimeout(()=>{p.style.transition="";p.classList.remove("spin");svg.style.transform=""},230)};
+ document.addEventListener("touchstart",e=>{on=false;if(busy||e.touches.length!==1||!$("#view")||document.querySelector(".sheet.on")||window.scrollY>0)return;sy=e.touches[0].clientY;dy=0;on=true},{passive:true});
+ document.addEventListener("touchmove",e=>{if(!on)return;if(e.touches.length!==1||window.scrollY>0){on=false;hide();return}
+  dy=e.touches[0].clientY-sy;if(dy<=0){set(0);return}
+  if(e.cancelable)e.preventDefault();set(Math.min(dy*.55,80))},{passive:false});
+ document.addEventListener("touchend",async()=>{if(!on)return;on=false;
+  if(dy>=110){busy=true;svg.style.transform="";p.classList.add("spin");p.style.transform="translateY(14px)";p.style.opacity=1;
+   try{await Promise.all([render(true),new Promise(r=>setTimeout(r,600))])}finally{busy=false;hide()}}
+  else hide()});
+})();
 const payTok=new URLSearchParams(location.search).get("pay");
 payTok?payView(payTok):boot();
 </script>
