@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0a7a5a">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16202a" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -128,7 +129,8 @@ details.dc>.db{padding:0 16px 14px}
 /* ===== app-style polish ===== */
 :root{--rd:20px}
 body{background:var(--bg)}
-header{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid var(--bd)}
+header{background:var(--card);border-bottom:1px solid var(--bd)}
+html{background:var(--card)}body{background:var(--bg)}
 h1{font-weight:800;letter-spacing:-.2px}
 .card{border-radius:var(--rd);padding:18px;border-color:transparent;box-shadow:0 1px 2px rgba(16,32,43,.04),0 8px 24px rgba(16,32,43,.06)}
 @media(prefers-color-scheme:dark){.card{border-color:var(--bd);box-shadow:none}}
@@ -388,10 +390,14 @@ const views={
   };
   const stat=c=>providers&&Object.values(providers).find(x=>x.code===c);
   const st=c=>stat(c)?tag(stat(c).status):"";
-  const sadad=`<p>الدفع برقم هاتف سداد وسنة الميلاد، ثم رمز تحقق OTP.</p><p class="mu">الحالة: الواجهة منشورة وتعمل، لكن الاتصال بسداد نفسه غير مفعّل حتى تُضاف مفاتيحهم، وتعيد الواجهة الآن الرسالة «الدفع عبر سداد غير مفعّل بعد.»</p>${flow("sadad",true,true)}`;
-  const edfali=`<p>الدفع برقم هاتف إدفعلي ثم رمز تحقق OTP.</p><p class="mu">الحالة: قيد الإعداد، فالدالة <span class="ltr">pay-edfali</span> لم تُنشر بعد. هذا هو الشكل المعتمد للطلبات والاستجابات عند نشرها (بدون birth_year).</p>${flow("edfali",true,false)}`;
-  const moam=`<p>الدفع ببطاقة مصرفية عبر تحويل العميل إلى صفحة البنك.</p><p class="mu">الحالة: قيد الإعداد، فالدالة <span class="ltr">pay-moamalat</span> لم تُنشر بعد. لا يوجد OTP، فالبدء يعيد رابط التحويل.</p>
-   ${cb("طلب بدء الدفع",J({action:"start",token:"pl_…"}))}${cb("استجابة ناجحة (حوّل العميل إلى url)",J({url:"https://…"}))}<p class="mu">الأخطاء بنفس شكل بقية البوابات: <span class="ltr">{ "error": "..." }</span> بحالة HTTP 200.</p>`;
+  const gw=(code,startBody,startRes,confirmBody)=>{
+   const url=`<p><span class="tag mt">POST</span><span class="ltr">${esc(FN+"/pay-"+code)}</span></p>`;
+   return `<h4>بدء الدفع</h4>${url}${cb("إرسال (JSON)",J(startBody))}${cb("استجابة (JSON)",J(startRes))}`
+   +(confirmBody?`<h4>تأكيد الدفع</h4>${url}${cb("إرسال (JSON)",J(confirmBody))}${cb("استجابة (JSON)",J({status:"succeeded"}))}`:"");
+  };
+  const sadad=gw("sadad",{action:"start",token:"pl_…",phone:"0912345678",birth_year:1990},{ref:"b7e2…-session-id"},{action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"});
+  const edfali=gw("edfali",{action:"start",token:"pl_…",phone:"0912345678"},{ref:"b7e2…-session-id"},{action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"});
+  const moam=gw("moamalat",{action:"start",token:"pl_…"},{url:"https://…"},null);
 
   return `${box("معلومات عامة",general,true)}
   ${box("واجهة إنشاء الدفعات (للتاجر)",api)}
