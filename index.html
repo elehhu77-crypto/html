@@ -21,7 +21,7 @@ th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--bd);white-s
 tr.cl{cursor:pointer}tr.cl:hover{background:var(--bg)}
 .tag{padding:2px 9px;border-radius:99px;font-size:12px;background:var(--bg);border:1px solid var(--bd)}
 .s-succeeded,.s-active,.s-paid,.s-processed{color:var(--ok)}.s-failed,.s-rejected,.s-disabled,.s-suspended{color:var(--er)}
-.s-pending,.s-requires_action,.s-created,.s-testing,.s-requested{color:var(--wa)}
+.s-pending,.s-requires_action,.s-created,.s-testing,.s-requested,.s-under_review,.s-processing,.s-approved{color:var(--wa)}
 input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);width:100%}
 .row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
 .mu{color:var(--mu)}.err{color:var(--er);margin:8px 0}.ctr{max-width:380px;margin:12vh auto}
@@ -38,13 +38,14 @@ const SB_KEY="sb_publishable_r-bPf0YhysTF_NmgbxtBOQ_zeDoavH8";
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s), app=$("#app");
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ST={created:"أُنشئت",pending:"قيد الانتظار",requires_action:"يتطلب إجراء",succeeded:"ناجحة",failed:"فاشلة",cancelled:"ملغاة",expired:"منتهية",refunded:"مستردة",partially_refunded:"استرداد جزئي",active:"نشط",paid:"مدفوع",disabled:"معطّل",suspended:"موقوف",rejected:"مرفوض",requested:"مطلوب",processed:"تمت المعالجة",received:"مستلم",ignored:"متجاهل",planned:"مخطط",testing:"تجريبي",maintenance:"صيانة",initiated:"بدأت",unknown:"غير معروف"};
+const ST={created:"أُنشئت",pending:"قيد الانتظار",requires_action:"يتطلب إجراء",succeeded:"ناجحة",failed:"فاشلة",cancelled:"ملغاة",expired:"منتهية",refunded:"مستردة",partially_refunded:"استرداد جزئي",active:"نشط",paid:"مدفوع",disabled:"معطّل",suspended:"موقوف",rejected:"مرفوض",requested:"مطلوب",processed:"تمت المعالجة",received:"مستلم",ignored:"متجاهل",planned:"مخطط",testing:"تجريبي",maintenance:"صيانة",initiated:"بدأت",unknown:"غير معروف",under_review:"قيد المراجعة",approved:"موافق عليه",processing:"قيد التنفيذ"};
+const TT={payment_pending:"دفعة قيد الانتظار",payment_settled:"دفعة مستلمة",fee_charge:"رسوم",refund_debit:"استرداد",withdrawal_reserved:"حجز سحب",withdrawal_released:"إلغاء حجز سحب",withdrawal_paid:"سحب مدفوع",manual_adjustment:"تعديل يدوي",chargeback_debit:"نزاع / رد مبلغ"};
 const tag=s=>`<span class="tag s-${esc(s)}">${esc(ST[s]||s)}</span>`;
 const money=(m,c)=>{const d=c==="LYD"?3:2;return (Number(m)/10**d).toLocaleString("en",{minimumFractionDigits:d,maximumFractionDigits:d})+" "+esc(c)};
 const dt=v=>v?new Date(v).toLocaleString("ar-LY",{dateStyle:"medium",timeStyle:"short"}):"—";
 const table=(h,rows,cls)=>rows.length?`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:`<p class="mu">لا توجد بيانات.</p>`;
 
-let user=null, memberships=[], mid=null, tab="overview", providers={};
+let user=null, memberships=[], mid=null, tab="overview", providers={}, isAdmin=false, adminFilter="";
 
 function loginView(msg=""){
  app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1><p class="mu">تسجيل دخول التاجر</p>
@@ -67,6 +68,7 @@ async function boot(){
  const {data,error}=await sb.from("merchant_users").select("role,merchant_id,merchants(*)");
  if(error)return loginView(error.message);
  memberships=data||[];
+ {const {data:pr}=await sb.rpc("my_platform_role");isAdmin=!!pr;}
  const {data:pc}=await sb.from("provider_catalog").select("*");
  providers=Object.fromEntries((pc||[]).map(p=>[p.id,p]));
  if(!mid||!memberships.find(m=>m.merchant_id===mid))mid=memberships[0]?.merchant_id||null;
@@ -75,16 +77,20 @@ async function boot(){
 
 function shell(){
  const m=memberships.find(x=>x.merchant_id===mid);
- const tabs={overview:"نظرة عامة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
+ const tabs={overview:"نظرة عامة",wallet:"المحفظة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
+ if(isAdmin)tabs.admin="إدارة السحب";
+ const allowed=m?tabs:(isAdmin?{admin:tabs.admin}:{});
+ if(!allowed[tab])tab=Object.keys(allowed)[0]||tab;
+ const hasTabs=Object.keys(allowed).length>0;
  app.innerHTML=`<header><h1>LibyaPay Hub</h1><div class="row" style="margin:0;flex:none">
  ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b>${esc(m?.merchants.display_name||"")}</b>`}
  <span class="mu ltr">${esc(user.email)}</span><button class="btn" id="out">خروج</button></div></header>
- <main>${m?`<nav>${Object.entries(tabs).map(([k,v])=>`<button data-t="${k}" class="${k===tab?"on":""}">${v}</button>`).join("")}</nav><div id="view">جاري التحميل…</div>`
+ <main>${hasTabs?`<nav>${Object.entries(allowed).map(([k,v])=>`<button data-t="${k}" class="${k===tab?"on":""}">${v}</button>`).join("")}</nav><div id="view">جاري التحميل…</div>`
  :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>`;
  $("#out").onclick=async()=>{await sb.auth.signOut();loginView()};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell()});
- if(m)render();
+ if(hasTabs)render();
 }
 
 async function render(){
@@ -99,15 +105,48 @@ let payCache=[];
 const views={
  async overview(){
   const p=await q(sb.from("payments").select("amount_minor,currency,status,created_at").eq("merchant_id",mid));
+  const wl=await q(sb.from("merchant_wallets").select("currency,available_minor").eq("merchant_id",mid));
   const by={};p.forEach(x=>by[x.status]=(by[x.status]||0)+1);
   const sum={};p.filter(x=>x.status==="succeeded").forEach(x=>sum[x.currency]=(sum[x.currency]||0)+Number(x.amount_minor));
   const ok=by.succeeded||0, rate=p.length?Math.round(ok/p.length*100):0;
   return `<div class="grid">
+  <div class="card stat"><span>رصيد الحساب المتاح</span><b style="font-size:16px">${wl.length?wl.map(x=>money(x.available_minor,x.currency)).join("<br>"):"0"}</b></div>
   <div class="card stat"><span>إجمالي العمليات</span><b>${p.length}</b></div>
   <div class="card stat"><span>الناجحة</span><b>${ok}</b></div>
   <div class="card stat"><span>نسبة النجاح</span><b>${rate}%</b></div>
   <div class="card stat"><span>إجمالي المبالغ الناجحة</span><b style="font-size:16px">${Object.keys(sum).length?Object.entries(sum).map(([c,a])=>money(a,c)).join("<br>"):"0"}</b></div></div>
   <div class="card"><b>حسب الحالة</b>${table(["الحالة","العدد"],Object.entries(by).map(([s,n])=>`<tr><td>${tag(s)}</td><td>${n}</td></tr>`))}</div>`;
+ },
+ async wallet(){
+  const m=memberships.find(x=>x.merchant_id===mid), canWd=m&&["owner","admin"].includes(m.role);
+  const [wl,tx,wd]=await Promise.all([
+   q(sb.from("merchant_wallets").select("*").eq("merchant_id",mid).order("currency")),
+   q(sb.from("wallet_ledger_transactions").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}).limit(50)),
+   q(sb.from("wallet_withdrawal_requests").select("*").eq("merchant_id",mid).order("requested_at",{ascending:false}).limit(50))]);
+  const cards=wl.length?wl.map(x=>`<div class="card stat"><span>${esc(x.currency)} — المتاح</span><b>${money(x.available_minor,x.currency)}</b>
+   <span>قيد الانتظار: ${money(x.pending_minor,x.currency)} · محجوز: ${money(x.reserved_minor,x.currency)}</span><br><span>${tag(x.status)}</span></div>`).join(""):`<div class="card"><p class="mu">لا يوجد رصيد بعد. يُضاف الرصيد تلقائياً عند نجاح أي دفعة.</p></div>`;
+  const usable=wl.filter(x=>x.status==="active"&&Number(x.available_minor)>0);
+  const form=!canWd?`<div class="card"><p class="mu">طلب السحب متاح لمالك الحساب أو المدير فقط.</p></div>`
+   :!usable.length?`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`
+   :`<div class="card"><b>طلب سحب</b>
+   <div class="row" style="margin-top:10px"><select id="wc">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" min="0" step="0.001" placeholder="المبلغ"></div>
+   <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
+   <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
+   <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
+   <div class="err" id="we"></div><button class="btn pr" id="wb">إرسال طلب السحب</button>
+   <p class="mu">بعد الإرسال يُحجز المبلغ من رصيدك، ويُودَع في حسابك المصرفي في أقل من 6 ساعات.</p></div>`;
+  const mask=r=>"••••"+String(r||"").slice(-4);
+  return `<div class="grid">${cards}</div>${form}
+  <div class="card"><b>طلبات السحب</b>${table(["المبلغ","المصرف / صاحب الحساب","الحساب","الحالة","التاريخ",""],wd.map(x=>`<tr><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(mask(x.payout_destination_ref))}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${x.status==="requested"&&canWd?`<button class="btn" data-cw="${x.id}">إلغاء</button>`:""}</td></tr>`))}</div>
+  <div class="card"><b>حركات الرصيد</b>${table(["النوع","المبلغ","الحالة","الوصف","التاريخ"],tx.map(t=>`<tr><td>${esc(TT[t.transaction_type]||t.transaction_type)}</td><td>${money(t.amount_minor,t.currency)}</td><td>${tag(t.status==="posted"?"processed":"failed")}</td><td>${esc(t.description||"—")}</td><td>${dt(t.created_at)}</td></tr>`))}</div>`;
+ },
+ async admin(){
+  const r=await q(sb.rpc("admin_list_withdrawals",{p_status:adminFilter||null}));
+  const opts=["","requested","under_review","approved","paid","rejected","cancelled"];
+  const acts=s=>s==="requested"?[["review","مراجعة"],["approve","موافقة"],["reject","رفض"]]:s==="under_review"?[["approve","موافقة"],["reject","رفض"]]:s==="approved"?[["pay","تم التحويل"],["reject","رفض"]]:[];
+  return `<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
+  <div class="card"><b>طلبات السحب</b>${table(["التاجر","المبلغ","المصرف / صاحب الحساب","رقم الحساب","الحالة","التاريخ","ملاحظة","إجراء"],r.map(x=>`<tr><td>${esc(x.merchant_name)}</td><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(x.payout_destination_ref||"—")}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${esc(x.merchant_note||x.admin_note||"—")}</td><td>${acts(x.status).map(([a,l])=>`<button class="btn ${a==="pay"?"pr":""}" data-wa="${x.id}" data-act="${a}">${l}</button>`).join(" ")}</td></tr>`))}
+  <p class="mu">«تم التحويل» تخصم المبلغ نهائياً من الرصيد المحجوز. «رفض» يعيد المبلغ لرصيد التاجر المتاح.</p></div>`;
  },
  async payments(){
   payCache=await q(sb.from("payments").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}).limit(200));
@@ -187,7 +226,45 @@ async function detail(id){
 }
 const toMinor=(v,c)=>Math.round(parseFloat(v)*(c==="LYD"?1000:100));
 const copyBtn=t=>`<div class="row" style="margin-top:8px"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
+function withdrawDone(amount){
+ app.innerHTML=`<div class="card ctr" style="text-align:center"><div style="font-size:52px;color:var(--ok)">✔</div><h2>تم إرسال طلب السحب</h2><p><b>${amount}</b></p><p>تم استلام طلبك بنجاح، وسيتم إيداع المبلغ في حسابك المصرفي في أقل من 6 ساعات.</p><button class="btn pr" id="bk">العودة إلى المحفظة</button></div>`;
+ $("#bk").onclick=()=>{tab="wallet";boot()};
+}
+const WERR={"Invalid status transition":"لا يمكن تنفيذ هذا الإجراء على الحالة الحالية.","Not authorized":"غير مصرّح لك.","Only a new request can be cancelled":"يمكن إلغاء الطلب الجديد فقط.","Request not found":"الطلب غير موجود.","Insufficient balance":"الرصيد غير كافٍ.","Invalid amount":"المبلغ غير صالح.","Invalid bank name":"اسم المصرف غير صالح.","Invalid account holder name":"اسم صاحب الحساب غير صالح.","Invalid account number":"رقم الحساب غير صالح.","Wallet is not available":"المحفظة غير متاحة للسحب.","Merchant is not active":"حساب التاجر غير نشط.","Only owner or admin can request withdrawals":"طلب السحب للمالك أو المدير فقط."};
 function bindActions(){
+ if(tab==="admin"){
+  $("#af").onchange=e=>{adminFilter=e.target.value;render()};
+  document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=async()=>{
+   const act=b.dataset.act;let note=null,ref=null;
+   if(act==="pay"){ref=prompt("رقم / مرجع التحويل المصرفي:");if(ref===null)return;if(!ref.trim())return alert("أدخل مرجع التحويل.");}
+   else if(act==="reject"){note=prompt("سبب الرفض (اختياري):");if(note===null)return;}
+   else if(!confirm("تأكيد الإجراء؟"))return;
+   b.disabled=true;
+   const {error}=await sb.rpc("admin_process_withdrawal",{p_request:b.dataset.wa,p_action:act,p_note:note||null,p_transfer_ref:ref||null});
+   if(error){alert(WERR[error.message]||error.message);b.disabled=false;}else render();
+  });
+ }
+ if(tab==="wallet"){
+  document.querySelectorAll("[data-cw]").forEach(b=>b.onclick=async()=>{
+   if(!confirm("إلغاء طلب السحب؟ سيعود المبلغ إلى رصيدك المتاح."))return;
+   const {error}=await sb.rpc("cancel_withdrawal",{p_request:b.dataset.cw});
+   if(error)alert(WERR[error.message]||error.message);else render();
+  });
+ }
+ if(tab==="wallet"&&$("#wb")){
+  window.wkey=window.wkey||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
+  $("#wb").onclick=async()=>{
+   const sel=$("#wc"),c=sel.value,a=parseFloat($("#wa").value),bank=$("#wbk").value.trim(),holder=$("#wh").value.trim(),acct=$("#wn").value.trim(),err=$("#we");
+   if(!(a>0))return err.textContent="أدخل مبلغاً صحيحاً.";
+   const minor=toMinor(a,c);
+   if(minor>Number(sel.selectedOptions[0].dataset.av))return err.textContent="المبلغ أكبر من رصيدك المتاح.";
+   if(bank.length<2||holder.length<2||acct.length<5)return err.textContent="أكمل بيانات الحساب المصرفي.";
+   $("#wb").disabled=true;err.textContent="";
+   const {error}=await sb.rpc("request_withdrawal",{p_merchant:mid,p_currency:c,p_amount_minor:minor,p_bank_name:bank,p_account_holder:holder,p_account_number:acct,p_note:$("#wo").value.trim()||null,p_idempotency_key:window.wkey});
+   if(error){$("#wb").disabled=false;return err.textContent=WERR[error.message]||error.message;}
+   window.wkey=null;withdrawDone(money(minor,c));
+  };
+ }
  if(tab==="links"){
   $("#lb").onclick=async()=>{
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
