@@ -105,6 +105,24 @@ nav.tabs{display:none;gap:6px;overflow-x:auto;margin-bottom:14px}
 @keyframes shm{to{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.sk::after{animation:none}}
 .sk.c{border-radius:50%}
+.grid>.bal{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bal .bv{display:block;font-size:26px;margin-top:4px;word-break:break-word}
+.bal .btn{min-width:96px;flex:none}
+.btn.sm{min-height:38px;padding:6px 14px;border-radius:12px;font-size:14px}
+.dlg{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45);animation:fi .15s ease-out}
+.dlg .bx{width:100%;max-width:340px;background:var(--card);border-radius:20px;padding:22px 18px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg h3{margin:0 0 6px;font-size:18px}.dlg p{margin:0 0 18px;color:var(--mu);font-size:14px}
+.dlg .bt{display:flex;gap:10px}.dlg .bt .btn{flex:1}
+.btn.dn{background:var(--er);border-color:var(--er);color:#fff}
+details.dc{background:var(--card);border:1px solid var(--bd);border-radius:18px;margin-bottom:12px;box-shadow:var(--sh)}
+details.dc>summary{padding:14px 16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details.dc>summary::-webkit-details-marker{display:none}
+details.dc>summary::after{content:"";width:8px;height:8px;border-inline-end:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg);transition:transform .2s;flex:none}
+details.dc[open]>summary::after{transform:rotate(-135deg)}
+details.dc>.db{padding:0 16px 14px}
+.db h4{margin:16px 0 6px;font-size:14px}.db p{margin:6px 0}
+.cb{margin:8px 0 12px}.cbh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.cb pre{margin:0}.mt{display:inline-block;min-width:52px;text-align:center;margin-inline-end:6px}
 </style>
 </head>
 <body>
@@ -154,11 +172,20 @@ async function boot(){
  shell();
 }
 
+function askConfirm(title,msg,okLabel,danger){
+ return new Promise(res=>{
+  const d=document.createElement("div");d.className="dlg";
+  d.innerHTML=`<div class="bx" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="bt"><button class="btn" data-r="0">إلغاء</button><button class="btn ${danger?"dn":"pr"}" data-r="1">${esc(okLabel)}</button></div></div>`;
+  const done=v=>{d.remove();res(v)};
+  d.onclick=e=>{if(e.target===d)done(false);const r=e.target.closest("[data-r]");if(r)done(r.dataset.r==="1")};
+  document.body.appendChild(d);
+ });
+}
 const sk=(w,h,m)=>`<div class="sk" style="width:${w}%;${h?"height:"+h+"px;":""}${m?"margin-top:"+m+"px":""}"></div>`;
 const skCard=n=>`<div class="card">${Array.from({length:n},(_,i)=>sk([55,92,78,46,85][i%5],i===0?16:0,i?14:0)).join("")}</div>`;
 const skStats=()=>`<div class="grid">${[0,1,2,3].map(()=>`<div class="card">${sk(50)}${sk(75,24,12)}</div>`).join("")}</div>`;
 const skeleton=t=>`<div aria-busy="true" aria-label="جاري التحميل">${t==="overview"?skStats()+`<div style="height:14px"></div>`+skCard(4):skCard(3)+skCard(5)}</div>`;
-const skBoot=()=>`<header><div class="brand"><div class="sk c" style="width:32px;height:32px"></div><div class="sk" style="width:110px;height:16px"></div></div><div class="sk" style="width:38px;height:38px;border-radius:12px"></div></header><main>${skStats()}<div style="height:14px"></div>${skCard(4)}</main>`;
+const skBoot=()=>`<header><div class="brand"><div class="sk" style="width:130px;height:18px"></div></div><div class="sk" style="width:38px;height:38px;border-radius:12px"></div></header><main>${skStats()}<div style="height:14px"></div>${skCard(4)}</main>`;
 const IC={
 overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
 wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v3"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',
@@ -173,27 +200,29 @@ mcp:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6M9 12h6M9 1
 providers:'<path d="M3 9l9-5 9 5-9 5z"/><path d="M3 14l9 5 9-5"/>',
 webhooks:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
 audit:'<path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+docs:'<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
 account:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'};
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||""}</svg>`;
 
 function shell(){
  const m=memberships.find(x=>x.merchant_id===mid);
- const tabs={overview:"نظرة عامة",wallet:"المحفظة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر"};
+ const tabs={overview:"نظرة عامة",wallet:"المحفظة",payments:"المدفوعات",links:"روابط الدفع",refunds:"المستردات",keys:"مفاتيح API",mcp:"ربط MCP",providers:"مزودو الدفع",webhooks:"الويب هوك",audit:"سجل التدقيق",account:"بيانات التاجر",docs:"التعليمات"};
  if(isAdmin)tabs.admin="إدارة السحب";
  const allowed=m?tabs:(isAdmin?{admin:tabs.admin}:{});
- if(!allowed[tab])tab=Object.keys(allowed)[0]||tab;
+ if(!allowed[tab]&&!(tab==="withdraw"&&m))tab=Object.keys(allowed)[0]||tab;
+ const cur=tab==="withdraw"?"wallet":tab;
  const keys=Object.keys(allowed),hasTabs=keys.length>0;
  let main=["overview","wallet","payments","links"].filter(k=>allowed[k]);
  if(!main.length)main=keys.slice(0,4);
  const rest=keys.filter(k=>!main.includes(k));
- const bn=hasTabs?`<nav class="bn">${main.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}"><span class="i">${ico(k)}</span><span>${allowed[k]}</span></button>`).join("")}${rest.length?`<button id="mo" class="${rest.includes(tab)?"on":""}"><span class="i">${ico("more")}</span><span>المزيد</span></button>`:""}</nav>
- <div class="sheet" id="sh"><div class="bd"></div><div class="pn"><div class="grab"></div><div class="sg">${rest.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${ico(k)}<span>${allowed[k]}</span></button>`).join("")}</div><p class="mu ltr em2">${esc(user.email)}</p></div></div>`:"";
- app.innerHTML=`<header><div class="brand"><span class="logo">L</span><h1>LibyaPay Hub</h1></div><div class="hr">
+ const bn=hasTabs?`<nav class="bn">${main.map(k=>`<button data-t="${k}" class="${k===cur?"on":""}"><span class="i">${ico(k)}</span><span>${allowed[k]}</span></button>`).join("")}${rest.length?`<button id="mo" class="${rest.includes(cur)?"on":""}"><span class="i">${ico("more")}</span><span>المزيد</span></button>`:""}</nav>
+ <div class="sheet" id="sh"><div class="bd"></div><div class="pn"><div class="grab"></div><div class="sg">${rest.map(k=>`<button data-t="${k}" class="${k===cur?"on":""}">${ico(k)}<span>${allowed[k]}</span></button>`).join("")}</div><p class="mu ltr em2">${esc(user.email)}</p></div></div>`:"";
+ app.innerHTML=`<header><div class="brand"><h1>LibyaPay Hub</h1></div><div class="hr">
  ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b class="mn">${esc(m?.merchants.display_name||"")}</b>`}
- <span class="mu ltr em">${esc(user.email)}</span><button class="btn ic" id="out" aria-label="خروج">${ico("out")}</button></div></header>
- <main>${hasTabs?`<nav class="tabs">${keys.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${allowed[k]}</button>`).join("")}</nav><div id="view">${skeleton(tab)}</div>`
+ <span class="mu ltr em">${esc(user.email)}</span><button class="btn sm" id="out">خروج</button></div></header>
+ <main>${hasTabs?`<nav class="tabs">${keys.map(k=>`<button data-t="${k}" class="${k===cur?"on":""}">${allowed[k]}</button>`).join("")}</nav><div id="view">${skeleton(tab)}</div>`
  :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>${bn}`;
- $("#out").onclick=async()=>{await sb.auth.signOut();cclear();loginView()};
+ $("#out").onclick=async()=>{if(!await askConfirm("تسجيل الخروج","هل تريد الخروج من حسابك؟","خروج",true))return;await sb.auth.signOut();cclear();loginView()};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell();window.scrollTo(0,0)});
  if($("#mo"))$("#mo").onclick=()=>$("#sh").classList.add("on");
@@ -234,8 +263,9 @@ const views={
   const by={};p.forEach(x=>by[x.status]=(by[x.status]||0)+1);
   const sum={};p.filter(x=>x.status==="succeeded").forEach(x=>sum[x.currency]=(sum[x.currency]||0)+Number(x.amount_minor));
   const ok=by.succeeded||0, rate=p.length?Math.round(ok/p.length*100):0;
+  const mm=memberships.find(x=>x.merchant_id===mid), canWd=mm&&["owner","admin"].includes(mm.role);
   return `<div class="grid">
-  <div class="card stat"><span>رصيد الحساب المتاح</span><b style="font-size:16px">${wl.length?wl.map(x=>money(x.available_minor,x.currency)).join("<br>"):"0"}</b></div>
+  <div class="card bal"><div><span class="mu">رصيد المحفظة المتاح</span><b class="bv">${wl.length?wl.map(x=>money(x.available_minor,x.currency)).join("<br>"):"0"}</b></div>${canWd?`<button class="btn pr" data-go="withdraw">سحب</button>`:""}</div>
   <div class="card stat"><span>إجمالي العمليات</span><b>${p.length}</b></div>
   <div class="card stat"><span>الناجحة</span><b>${ok}</b></div>
   <div class="card stat"><span>نسبة النجاح</span><b>${rate}%</b></div>
@@ -261,9 +291,79 @@ const views={
    <div class="err" id="we"></div><button class="btn pr" id="wb">إرسال طلب السحب</button>
    <p class="mu">بعد الإرسال يُحجز المبلغ من رصيدك، ويُودَع في حسابك المصرفي في أقل من 6 ساعات.</p></div>`;
   const mask=r=>"••••"+String(r||"").slice(-4);
-  return `<div class="grid">${cards}</div>${form}
+  const wbtn=!canWd?`<div class="card" style="margin-top:14px"><p class="mu">طلب السحب متاح لمالك الحساب أو المدير فقط.</p></div>`:usable.length?`<button class="btn pr" data-go="withdraw" style="width:100%;margin:14px 0">طلب سحب</button>`:`<div class="card" style="margin-top:14px"><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`;
+  return `<div class="grid">${cards}</div>${wbtn}
   <div class="card"><b>طلبات السحب</b>${table(["المبلغ","المصرف / صاحب الحساب","الحساب","الحالة","التاريخ",""],wd.map(x=>`<tr><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(mask(x.payout_destination_ref))}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${x.status==="requested"&&canWd?`<button class="btn" data-cw="${x.id}">إلغاء</button>`:""}</td></tr>`))}</div>
   <div class="card"><b>حركات الرصيد</b>${table(["النوع","المبلغ","الحالة","الوصف","التاريخ"],tx.map(t=>`<tr><td>${esc(TT[t.transaction_type]||t.transaction_type)}</td><td>${money(t.amount_minor,t.currency)}</td><td>${tag(t.status==="posted"?"processed":"failed")}</td><td>${esc(t.description||"—")}</td><td>${dt(t.created_at)}</td></tr>`))}</div>`;
+ },
+ async withdraw(){
+  const m=memberships.find(x=>x.merchant_id===mid), canWd=m&&["owner","admin"].includes(m.role);
+  const wl=await q(sb.from("merchant_wallets").select("*").eq("merchant_id",mid).order("currency"));
+  const usable=wl.filter(x=>x.status==="active"&&Number(x.available_minor)>0);
+  const back=`<button class="btn sm" data-go="wallet" style="margin-bottom:14px">رجوع</button>`;
+  if(!canWd)return back+`<div class="card"><p class="mu">طلب السحب متاح لمالك الحساب أو المدير فقط.</p></div>`;
+  if(!usable.length)return back+`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`;
+  return back+`<div class="card"><b>بيانات السحب</b>
+   <div class="row" style="margin-top:10px"><select id="wc">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ"></div>
+   <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
+   <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
+   <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
+   <div class="err" id="we"></div><button class="btn pr" id="wb" style="width:100%">إرسال طلب السحب</button>
+   <p class="mu">بعد الإرسال يُحجز المبلغ من رصيدك، ويُودَع في حسابك المصرفي في أقل من 6 ساعات.</p></div>`;
+ },
+
+ async docs(){
+  const BASE=SB_URL+"/functions/v1/payment-api", FN=SB_URL+"/functions/v1";
+  const cb=(t,c)=>`<div class="cb"><div class="cbh"><span class="mu">${t}</span><button class="btn sm" data-cp>نسخ</button></div><pre>${esc(c)}</pre></div>`;
+  const ep=(m,path,txt)=>`<p><span class="tag mt">${m}</span><span class="ltr">${esc(path)}</span></p><p class="mu">${txt}</p>`;
+  const box=(t,body,open)=>`<details class="dc" ${open?"open":""}><summary>${t}</summary><div class="db">${body}</div></details>`;
+  const J=o=>JSON.stringify(o,null,2);
+  const errs=rows=>table(["الاستجابة","المعنى"],rows.map(([a,b])=>`<tr><td class="ltr">${esc(a)}</td><td>${esc(b)}</td></tr>`));
+
+  const general=`<p>كل المبالغ بالوحدة الصغرى (<span class="ltr">amount_minor</span>): الدينار الليبي بثلاث خانات عشرية، فـ 30.000 د.ل = <span class="ltr">30000</span>. الدولار واليورو بخانتين.</p>
+  <p>عنوان الـ API: <span class="ltr">${esc(BASE)}</span></p>
+  <p>المصادقة: ترويسة <span class="ltr">Authorization: Bearer lpk_...</span> بمفتاح من تبويب «مفاتيح API». المفتاح يحدد التاجر والصلاحيات (<span class="ltr">payments:write</span> للإنشاء، <span class="ltr">payments:read</span> للقراءة).</p>
+  <h4>حالات الدفعة</h4>${table(["الحالة","المعنى"],["created","pending","requires_action","succeeded","failed","cancelled","expired","refunded","partially_refunded"].map(k=>`<tr><td>${tag(k)}</td><td class="ltr">${k}</td></tr>`))}`;
+
+  const api=`${ep("GET","/health","فحص الخدمة (بدون مفتاح).")}
+  ${cb("استجابة 200",J({service:"libyapay-payment-api",status:"operational",live_processing:false}))}
+  <h4>إنشاء دفعة</h4>${ep("POST","/v1/payments","يسجّل دفعة جديدة بحالة created. الحقول المطلوبة: amount_minor و merchant_order_id.")}
+  ${table(["الحقل","النوع","ملاحظات"],[["amount_minor","عدد صحيح","مطلوب، أكبر من صفر"],["merchant_order_id","نص","مطلوب، حتى 128 حرفاً، ولا يتكرر"],["currency","نص","LYD أو USD أو EUR (الافتراضي عملة التاجر)"],["description","نص","اختياري، حتى 500 حرف"],["customer_reference","نص","اختياري، حتى 128 حرفاً"],["metadata","كائن JSON","اختياري"],["Idempotency-Key","ترويسة","اختيارية، تمنع تكرار نفس الطلب"]].map(r=>`<tr><td class="ltr">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`))}
+  ${cb("طلب (curl)",["curl -X POST "+BASE+"/v1/payments \\","  -H \"Authorization: Bearer lpk_...\" \\","  -H \"Content-Type: application/json\" \\","  -H \"Idempotency-Key: order-1001\" \\","  -d '"+JSON.stringify({amount_minor:30000,currency:"LYD",merchant_order_id:"order-1001",description:"طلب رقم 1001"})+"'"].join("\n"))}
+  ${cb("استجابة ناجحة 201",J({payment:{id:"3f1c…",merchant_order_id:"order-1001",amount_minor:30000,currency:"LYD",status:"created",created_at:"2026-12-06T10:00:00Z"},checkout_url:null,integration_state:"gateway_not_connected",message:"Payment intent recorded. …"}))}
+  <p class="mu">حالياً تُسجَّل الدفعة فقط ولا يُرجَع <span class="ltr">checkout_url</span> (قيمته null)، لأن ربط الدفعة بصفحة بوابة الدفع لم يكتمل بعد. لقبول الدفع الآن استخدم «روابط الدفع». عند تكرار نفس <span class="ltr">Idempotency-Key</span> تعود الدفعة نفسها بحالة 200 مع <span class="ltr">"reused": true</span>.</p>
+  <h4>قراءة دفعة</h4>${ep("GET","/v1/payments/{id}","يتطلب صلاحية payments:read.")}
+  ${cb("استجابة 200",J({payment:{id:"3f1c…",merchant_order_id:"order-1001",amount_minor:30000,currency:"LYD",status:"succeeded",created_at:"…",updated_at:"…"}}))}
+  <h4>رموز الأخطاء</h4>
+  ${errs([["400 invalid_json","جسم الطلب ليس JSON صحيحاً"],["400 invalid_payment_parameters","مبلغ أو رقم طلب أو عملة غير صالحة (يعيد الحقول المطلوبة)"],["400 idempotency_key_too_long","مفتاح التكرار أطول من 128 حرفاً"],["401 missing_api_key","لا توجد ترويسة Authorization"],["401 invalid_api_key","المفتاح خاطئ أو ملغى أو منتهٍ"],["403 insufficient_scope","المفتاح لا يملك الصلاحية المطلوبة"],["403 merchant_not_active","حساب التاجر غير نشط"],["404 payment_not_found","الدفعة غير موجودة"],["404 route_not_found","مسار غير صحيح"],["409 duplicate_order_or_idempotency_key","رقم الطلب أو مفتاح التكرار مستخدم من قبل"]])}`;
+
+  const flow=(code,phone,birth)=>{
+   const startBody={action:"start",token:"pl_…",phone:"0912345678"};if(birth)startBody.birth_year=1990;
+   return `<h4>1) رابط الدفع</h4><p>أنشئ رابطاً من تبويب «روابط الدفع» واختر البوابة، فيخرج بهذا الشكل:</p>${cb("الرابط",location.origin+location.pathname+"?pay=pl_…&p="+code)}
+   <h4>2) بدء الدفع (إرسال رمز التحقق)</h4>${ep("POST","/functions/v1/pay-"+code,"تستدعيها صفحة الدفع نفسها. المبلغ يُرسل فقط إذا كان الرابط مفتوح المبلغ (amount_minor).")}
+   ${cb("طلب (curl)",["curl -X POST "+FN+"/pay-"+code+" \\","  -H \"apikey: "+SB_KEY+"\" \\","  -H \"Content-Type: application/json\" \\","  -d '"+JSON.stringify(startBody)+"'"].join("\n"))}
+   ${cb("استجابة ناجحة",J({ref:"b7e2…-session-id"}))}
+   <h4>3) تأكيد الدفع</h4>
+   ${cb("طلب",J({action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"}))}
+   ${cb("نجاح",J({status:"succeeded"}))}
+   ${cb("رمز خاطئ (يمكن إعادة المحاولة)",J({status:"failed",message:"رمز التحقق غير صحيح أو انتهت صلاحيته."}))}
+   <h4>أخطاء الاستجابة</h4><p class="mu">كل الردود بحالة HTTP 200. افحص الحقل <span class="ltr">error</span> أو <span class="ltr">status</span> وليس رمز HTTP.</p>
+   ${cb("خطأ",J({error:"رقم الهاتف غير صحيح."}))}
+   ${errs([["رقم الهاتف غير صحيح.","يجب أن يبدأ بـ 09 ويتكون من 10 أرقام"],["سنة الميلاد غير صحيحة.","بين 1920 وقبل 10 سنوات من الآن"],["رابط الدفع غير صالح.","التوكن خاطئ"],["هذا الرابط غير متاح للدفع.","الرابط معطّل أو مدفوع أو منتهٍ أو التاجر غير نشط"],["هذه الطريقة غير متاحة لهذا التاجر.","البوابة غير مفعّلة للتاجر"],["محاولات كثيرة…","أكثر من 20 جلسة خلال 10 دقائق لنفس الرابط"],["انتهت صلاحية الجلسة…","مرّت 15 دقيقة على بدء الجلسة"],["تجاوزت عدد المحاولات…","5 محاولات خاطئة للرمز"],["تم دفع هذا الطلب مسبقاً.","الجلسة مكتملة"]])}`;
+  };
+  const stat=c=>providers&&Object.values(providers).find(x=>x.code===c);
+  const st=c=>stat(c)?tag(stat(c).status):"";
+  const sadad=`<p>الدفع برقم هاتف سداد وسنة الميلاد، ثم رمز تحقق OTP.</p><p class="mu">الحالة: الواجهة منشورة وتعمل، لكن الاتصال بسداد نفسه غير مفعّل حتى تُضاف مفاتيحهم، وتعيد الواجهة الآن الرسالة «الدفع عبر سداد غير مفعّل بعد.»</p>${flow("sadad",true,true)}`;
+  const edfali=`<p>الدفع برقم هاتف إدفعلي ثم رمز تحقق OTP.</p><p class="mu">الحالة: قيد الإعداد، فالدالة <span class="ltr">pay-edfali</span> لم تُنشر بعد. هذا هو الشكل المعتمد للطلبات والاستجابات عند نشرها (بدون birth_year).</p>${flow("edfali",true,false)}`;
+  const moam=`<p>الدفع ببطاقة مصرفية عبر تحويل العميل إلى صفحة البنك.</p><p class="mu">الحالة: قيد الإعداد، فالدالة <span class="ltr">pay-moamalat</span> لم تُنشر بعد. لا يوجد OTP، فالبدء يعيد رابط التحويل.</p>
+   ${cb("طلب بدء الدفع",J({action:"start",token:"pl_…"}))}${cb("استجابة ناجحة (حوّل العميل إلى url)",J({url:"https://…"}))}<p class="mu">الأخطاء بنفس شكل بقية البوابات: <span class="ltr">{ "error": "..." }</span> بحالة HTTP 200.</p>`;
+
+  return `${box("معلومات عامة",general,true)}
+  ${box("واجهة إنشاء الدفعات (للتاجر)",api)}
+  ${box(`<span>سداد ${st("sadad")}</span>`,sadad)}
+  ${box(`<span>إدفعلي ${st("edfali")}</span>`,edfali)}
+  ${box(`<span>البطاقة المصرفية ${st("moamalat")}</span>`,moam)}
+  <p class="mu">لربط Claude أو أدوات أخرى بحسابك استخدم تبويب «ربط MCP».</p>`;
  },
  async admin(){
   const r=await q(sb.rpc("admin_list_withdrawals",{p_status:adminFilter||null}));
@@ -361,6 +461,8 @@ function withdrawDone(amount){
 }
 const WERR={"Invalid status transition":"لا يمكن تنفيذ هذا الإجراء على الحالة الحالية.","Not authorized":"غير مصرّح لك.","Only a new request can be cancelled":"يمكن إلغاء الطلب الجديد فقط.","Request not found":"الطلب غير موجود.","Insufficient balance":"الرصيد غير كافٍ.","Invalid amount":"المبلغ غير صالح.","Invalid bank name":"اسم المصرف غير صالح.","Invalid account holder name":"اسم صاحب الحساب غير صالح.","Invalid account number":"رقم الحساب غير صالح.","Wallet is not available":"المحفظة غير متاحة للسحب.","Merchant is not active":"حساب التاجر غير نشط.","Only owner or admin can request withdrawals":"طلب السحب للمالك أو المدير فقط."};
 function bindActions(){
+ document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
+ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
  if(tab==="admin"){
   $("#af").onchange=e=>{adminFilter=e.target.value;render(true)};
   document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=async()=>{
@@ -380,7 +482,7 @@ function bindActions(){
    if(error)alert(WERR[error.message]||error.message);else render(true);
   });
  }
- if(tab==="wallet"&&$("#wb")){
+ if(tab==="withdraw"&&$("#wb")){
   window.wkey=window.wkey||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
   $("#wb").onclick=async()=>{
    const sel=$("#wc"),c=sel.value,a=parseFloat($("#wa").value),bank=$("#wbk").value.trim(),holder=$("#wh").value.trim(),acct=$("#wn").value.trim(),err=$("#we");
