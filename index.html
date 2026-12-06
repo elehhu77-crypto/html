@@ -611,6 +611,12 @@ function bindActions(){
   $("#lb").onclick=async()=>{
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
    if(!a||!(parseFloat(a)>0))return box.innerHTML=`<div class="err">اكتب المبلغ أولاً.</div>`;
+   let rate=null;
+   if(c!=="USD"){try{const {data:fd}=await sb.rpc("get_fx_rate",{p_currency:c});rate=Number(fd)>0?Number(fd):null}catch(e){}}
+   if(c==="USD"||rate){
+    const usd=usdOf(toMinor(a,c),c,rate);
+    if(usd<1)return box.innerHTML=`<div class="err">الحد الأدنى للدفع بـ USDT هو 1 USDT${c==="USD"?"":` (حوالي ${(Math.ceil(rate*1000)/1000)} دينار ليبي)`}. اكتب مبلغاً أكبر.</div>`;
+   }
    const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:toMinor(a,c),p_currency:c,p_provider:$("#lp").value||null});
    if(error)return box.innerHTML=`<div class="err">${esc(({provider_unavailable:"هذه البوابة غير مفعّلة لديك."})[error.message]||error.message)}</div>`;
    const url=location.origin+location.pathname+"?pay="+data;
