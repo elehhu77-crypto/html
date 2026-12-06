@@ -505,7 +505,7 @@ const views={
  },
  async keys(){
   const r=await q(sb.rpc("list_api_keys",{p_merchant:mid}));
-  return `<div class="card"><b>إنشاء مفتاح API</b><div class="row" style="margin-top:10px"><input id="kl" placeholder="اسم المفتاح"><select id="ke" hidden style="display:none"><option value="live">حقيقي (live)</option></select><button class="btn pr" id="kb">إنشاء</button></div><div id="kr"></div></div>
+  return `<div class="card"><b>إنشاء مفتاح API</b><div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="kl" placeholder="اسم المفتاح" style="flex:0 1 225px;width:225px;min-width:0"><select id="ke" hidden style="display:none"><option value="live">حقيقي (live)</option></select><button class="btn pr" id="kb" style="flex:0 0 100px;width:100px;min-width:0;padding-inline:0">إنشاء</button></div><div id="kr"></div></div>
   <div class="card">${table(["الاسم","البادئة","البيئة","آخر استخدام","الحالة","أُنشئ",""],r.map(k=>`<tr><td>${esc(k.label)}</td><td class="ltr">${esc(k.key_prefix)}…</td><td>${esc(k.environment)}</td><td>${dt(k.last_used_at)}</td><td>${k.revoked_at?tag("disabled"):tag("active")}</td><td>${dt(k.created_at)}</td><td>${k.revoked_at?"":`<button class="btn" data-rk="${k.id}">إلغاء</button>`}</td></tr>`))}<p class="mu">المفتاح الكامل يظهر مرة واحدة عند الإنشاء ولا يمكن استرجاعه لاحقاً.</p></div>`;
  },
  async refunds(){
@@ -524,9 +524,7 @@ const views={
   <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}
   </div>`;
   const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
-  const usdtCard=uid?`<div class="card"><div class="gwh"><div class="gi" style="font-weight:800;font-size:20px">₮</div><div><h3>استقبال USDT</h3><p class="mu">شبكة TRC20</p></div></div>
-  <ol class="steps"><li><span>1</span><div>يُدفع المبلغ إلى محفظة المنصة.</div></li><li><span>2</span><div>يُضاف إلى رصيدك بعد خصم العمولة مباشرة عند تأكيد التحويل على الشبكة.</div></li><li><span>3</span><div>لاستلام أموالك اطلب سحباً من تبويب «المحفظة» وتتم التسوية معك من المنصة.</div></li></ol>
-  <div class="note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>لا تحتاج لإدخال عنوان محفظة. فعّل «USDT (شبكة TRC20)» من القائمة أعلاه فقط.</span></div></div>`:"";
+  const usdtCard="";
   return gwCard+usdtCard;
  },
  async webhooks(){
