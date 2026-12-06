@@ -445,8 +445,6 @@ const views={
   ${errs([["400 invalid_json","جسم الطلب ليس JSON صحيحاً"],["400 invalid_payment_parameters","مبلغ أو رقم طلب أو عملة غير صالحة (يعيد الحقول المطلوبة)"],["400 idempotency_key_too_long","مفتاح التكرار أطول من 128 حرفاً"],["401 missing_api_key","لا توجد ترويسة Authorization"],["401 invalid_api_key","المفتاح خاطئ أو ملغى أو منتهٍ"],["403 insufficient_scope","المفتاح لا يملك الصلاحية المطلوبة"],["403 merchant_not_active","حساب التاجر غير نشط"],["404 payment_not_found","الدفعة غير موجودة"],["404 route_not_found","مسار غير صحيح"],["409 duplicate_order_or_idempotency_key","رقم الطلب أو مفتاح التكرار مستخدم من قبل"]])}`;
 
   return `${gwList}
-  ${box("معلومات عامة",general)}
-  ${box("واجهة إنشاء الدفعات (للتاجر)",api)}
   <p class="mu">لربط Claude أو أدوات أخرى بحسابك استخدم تبويب «ربط MCP».</p>`;
  },
  async admin(){
