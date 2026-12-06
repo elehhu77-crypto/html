@@ -381,9 +381,13 @@ const views={
  },
  async admin(){
   const r=await q(sb.rpc("admin_list_withdrawals",{p_status:adminFilter||null}));
+  const fr=Object.fromEntries((await q(sb.rpc("get_fx_rates"))).map(x=>[x.currency,x]));
+  const fxCard=`<div class="card"><b>سعر الصرف للدفع بـ USDT</b><p class="mu">تُحوَّل به روابط الدفع بالدينار أو اليورو إلى USDT عند الدفع. اكتب عدد وحدات العملة التي تساوي دولاراً واحداً (مثال: 1 USD = 7 LYD). يُثبَّت السعر للعميل لحظة بدء الدفع.</p>
+  ${["LYD","EUR"].map(c=>`<div class="row" style="align-items:center"><span style="flex:none;min-width:0">1 USD =</span><input class="ltr" id="fx_${c}" type="number" inputmode="decimal" min="0.01" step="0.0001" value="${fr[c]?Number(fr[c].per_usd):""}" placeholder="${c}"><b style="flex:none;min-width:0">${c}</b>${fr[c]?`<span class="mu em" style="flex:none;min-width:0">${dt(fr[c].updated_at)}</span>`:""}</div>`).join("")}
+  <button class="btn pr" id="fxb">حفظ السعر</button><div class="err" id="fxm"></div></div>`;
   const opts=["","requested","under_review","approved","paid","rejected","cancelled"];
   const acts=s=>s==="requested"?[["review","مراجعة"],["approve","موافقة"],["reject","رفض"]]:s==="under_review"?[["approve","موافقة"],["reject","رفض"]]:s==="approved"?[["pay","تم التحويل"],["reject","رفض"]]:[];
-  return `<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
+  return fxCard+`<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
   <div class="card"><b>طلبات السحب</b>${table(["التاجر","المبلغ","المصرف / صاحب الحساب","رقم الحساب","الحالة","التاريخ","ملاحظة","إجراء"],r.map(x=>`<tr><td>${esc(x.merchant_name)}</td><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(x.payout_destination_ref||"—")}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${esc(x.merchant_note||x.admin_note||"—")}</td><td>${acts(x.status).map(([a,l])=>`<button class="btn ${a==="pay"?"pr":""}" data-wa="${x.id}" data-act="${a}">${l}</button>`).join(" ")}</td></tr>`))}
   <p class="mu">«تم التحويل» تخصم المبلغ نهائياً من الرصيد المحجوز. «رفض» يعيد المبلغ لرصيد التاجر المتاح.</p></div>`;
  },
@@ -394,7 +398,7 @@ const views={
  },
  async links(){
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
-  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ (اتركه فارغاً لمبلغ مفتوح)"><select id="lc"><option>LYD</option><option>USD</option><option>EUR</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
+  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
   <div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
  },
  async mcp(){
@@ -471,6 +475,8 @@ async function detail(id){
  }catch(e){box.innerHTML=`<div class="card err">${esc(e.message)}</div>`}
 }
 const toMinor=(v,c)=>Math.round(parseFloat(v)*(c==="LYD"?1000:100));
+// يطابق حساب الخادم: تقريب لأعلى لأقرب سنت. rate = عدد وحدات العملة مقابل 1 دولار
+const usdOf=(minor,c,rate)=>c==="USD"?minor/100:Math.ceil(Math.round((minor/(c==="LYD"?1000:100)/rate)*100*1e6)/1e6)/100;
 const copyBtn=t=>`<div class="row" style="margin-top:8px"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
 function withdrawDone(amount){
  cclear();
@@ -484,6 +490,19 @@ function bindActions(){
  document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
  if(tab==="admin"){
+  $("#fxb").onclick=async()=>{
+   const m=$("#fxm");m.className="err";m.textContent="";let n=0;
+   $("#fxb").disabled=true;
+   for(const c of ["LYD","EUR"]){
+    const v=$("#fx_"+c).value.trim();if(!v)continue;
+    const x=parseFloat(v);if(!(x>=0.01)){m.textContent="سعر "+c+" غير صالح.";$("#fxb").disabled=false;return}
+    const {error}=await sb.rpc("admin_set_fx_rate",{p_currency:c,p_per_usd:x});
+    if(error){m.textContent=({"Not authorized":"غير مصرّح لك.",invalid_rate:"السعر غير صالح.",invalid_currency:"عملة غير مدعومة."})[error.message]||error.message;$("#fxb").disabled=false;return}
+    n++;
+   }
+   $("#fxb").disabled=false;
+   if(n){m.className="s-succeeded";m.textContent="تم حفظ سعر الصرف."}else m.textContent="أدخل سعراً أولاً.";
+  };
   $("#af").onchange=e=>{adminFilter=e.target.value;render(true)};
   document.querySelectorAll("[data-wa]").forEach(b=>b.onclick=async()=>{
    const act=b.dataset.act;let note=null,ref=null;
@@ -561,6 +580,9 @@ async function payView(tok,p){
  const l=data&&data[0];
  if(error||!l)return bad("رابط الدفع غير صالح.");
  if(l.status!=="active")return bad("هذا الرابط غير متاح للدفع.");
+ let fxr=null;
+ if(l.currency!=="USD"){try{const {data:fd}=await sb.rpc("get_fx_rate",{p_currency:l.currency});fxr=Number(fd)>0?Number(fd):null}catch(e){}}
+ const eqTxt=minor=>fxr&&minor>0?`≈ <b class="ltr">${usdOf(minor,l.currency,fxr).toFixed(2)} USDT</b> <span class="mu">(1 USD = ${fxr} ${esc(l.currency)})</span>`:"";
  const head=`<p class="mu">${esc(l.merchant_name)}</p><h2 style="margin:4px 0">${esc(l.title||"دفعة")}</h2><p><span class="tag">الدفع عبر ${esc(cfg.name)}</span></p>`;
  const call=async body=>{
   const {data,error}=await sb.functions.invoke("pay-"+p,{body:{token:tok,...body}});
@@ -572,8 +594,11 @@ async function payView(tok,p){
  let amountMinor=l.amount_minor?Number(l.amount_minor):null,ref=null,vals={};
  const formStep=(msg="")=>{
   page(`${head}${l.amount_minor?`<p style="font-size:26px;margin:8px 0"><b>${money(l.amount_minor,l.currency)}</b></p>`:`<div class="row"><input id="pa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ (${esc(l.currency)})"></div>`}
+  ${l.currency!=="USD"?(fxr?`<p id="eq" style="margin:4px 0 12px">${l.amount_minor?eqTxt(Number(l.amount_minor)):""}</p>`:`<p class="err">سعر الصرف غير محدد حالياً، لا يمكن الدفع بـ USDT.</p>`):""}
   ${cfg.fields.map(([k,lb,ty,ph])=>`<div class="row"><input id="f_${k}" type="${ty}" inputmode="numeric" class="ltr" placeholder="${lb} — ${ph}" value="${esc(vals[k]||"")}"></div>`).join("")}
   <div class="err" id="pe">${esc(msg)}</div><button class="btn pr" id="pg" style="width:100%">${cfg.otp?"إرسال رمز التحقق":cfg.usdt?"المتابعة للدفع بـ USDT":"المتابعة للدفع"}</button>`);
+  if(fxr&&!l.amount_minor&&$("#pa"))$("#pa").oninput=e=>{const a=parseFloat(e.target.value);$("#eq").innerHTML=a>0?eqTxt(toMinor(a,l.currency)):""};
+  if(l.currency!=="USD"&&!fxr)$("#pg").disabled=true;
   $("#pg").onclick=async()=>{
    const err=$("#pe");err.textContent="";
    if(!l.amount_minor){const a=parseFloat($("#pa").value);if(!(a>0))return err.textContent="أدخل مبلغاً صحيحاً.";amountMinor=toMinor(a,l.currency)}
@@ -593,6 +618,7 @@ async function payView(tok,p){
   clearInterval(pollT);
   let qr="";try{const q=qrcode(0,"M");q.addData(r.address);q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
   page(`${head}
+  ${r.rate?`<p style="margin:6px 0 2px">قيمة الفاتورة: <b>${money(r.fiat_minor,r.fiat_currency)}</b></p><p class="mu" style="margin:0 0 10px">سعر الصرف: 1 USD = <span class="ltr">${esc(r.rate)}</span> ${esc(r.fiat_currency)} (مثبّت لهذه العملية)</p>`:""}
   <p class="mu">أرسل المبلغ التالي <b>بالضبط</b> (مع الكسور) بعملة USDT عبر شبكة <b>TRC20 (TRON)</b> فقط:</p>
   ${copyBtn(r.amount)}
   <p class="mu">إلى العنوان:</p>
