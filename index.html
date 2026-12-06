@@ -189,6 +189,13 @@ h1{font-weight:800;letter-spacing:-.2px}
 .steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
 .steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px}
 .steps li span{width:26px;height:26px;border-radius:50%;background:var(--pr);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+button.gl{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+button.gl:active{background:var(--pr2)}
+.gw .chv{width:20px;height:20px;flex:none;fill:none;stroke:var(--mu);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gdoc .mt{direction:ltr}
+.gdoc p .ltr{display:block;overflow-wrap:anywhere;word-break:break-all;margin-top:6px;font-size:13px}
+.gdoc p .mt{display:inline-block;margin-top:0}
+.gdoc h4 .ltr{font-weight:600}
 </style>
 </head>
 <body>
@@ -291,13 +298,13 @@ function shell(){
  :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>${bn}`;
  $("#out").onclick=async()=>{if(!await askConfirm("تسجيل الخروج","هل تريد الخروج من حسابك؟","خروج",true))return;await sb.auth.signOut();cclear();loginView()};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
- document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;shell();window.scrollTo(0,0)});
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;docGw="";shell();window.scrollTo(0,0)});
  if($("#mo"))$("#mo").onclick=()=>$("#sh").classList.add("on");
  if($("#sh"))$("#sh .bd").onclick=()=>$("#sh").classList.remove("on");
  if(hasTabs)render();
 }
 
-const CK=()=>"lph:"+mid+":"+tab+(tab==="admin"?":"+adminFilter:"");
+const CK=()=>"lph:"+mid+":"+tab+(tab==="admin"?":"+adminFilter:"")+(tab==="docs"?":"+docGw:"");
 const cget=()=>{try{return JSON.parse(sessionStorage.getItem(CK()))}catch(e){return null}};
 const cset=h=>{try{sessionStorage.setItem(CK(),JSON.stringify({h,p:tab==="payments"?payCache:null}))}catch(e){}};
 const cclear=()=>{try{Object.keys(sessionStorage).filter(k=>k.startsWith("lph:")).forEach(k=>sessionStorage.removeItem(k))}catch(e){}};
@@ -323,6 +330,7 @@ const q=async p=>{const {data,error}=await p;if(error)throw error;return data||[
 const pname=id=>providers[id]?.display_name||"—";
 
 let payCache=[];
+let docGw="";
 const views={
  async overview(){
   const p=await q(sb.from("payments").select("amount_minor,currency,status,created_at").eq("merchant_id",mid));
@@ -385,6 +393,40 @@ const views={
   const J=o=>JSON.stringify(o,null,2);
   const errs=rows=>table(["الاستجابة","المعنى"],rows.map(([a,b])=>`<tr><td class="ltr">${esc(a)}</td><td>${esc(b)}</td></tr>`));
 
+  /* ===== توثيق بوابات الدفع ===== */
+  const prm=rows=>table(["الاسم","النوع","الوصف"],rows.map(r=>`<tr><td class="ltr">${esc(r[0])}</td><td class="ltr">${esc(r[1])}</td><td>${r[2]}</td></tr>`));
+  const HDR=[["Authorization*","String","Bearer: [Access token]"],["X-API-KEY*","String","مفتاح الـ API"]];
+  const sadadDoc=()=>{
+   const V="https://api.plutus.ly/api/v1/transaction/sadadapi/verify", C="https://api.plutus.ly/api/v1/transaction/sadadapi/confirm";
+   const amt="مبلغ المعاملة بالدينار الليبي. يُسمح بحد أقصى خانتين عشريتين: <span class=\"ltr\">XXX</span> أو <span class=\"ltr\">XX.X</span> أو <span class=\"ltr\">XX.XX</span>";
+   return `<div class="card"><div class="gwh"><div class="gi" style="font-weight:800;font-size:20px">س</div><div><h3>Sadad</h3><p class="mu">خدمة دفع عبر الموبايل مقدّمة من المدار (Al-Madar)</p></div></div>
+   <ol class="steps"><li><span>1</span><div><b>Send OTP:</b> يتحقق من هوية العميل ويرسل رمز OTP إلى هاتفه ويسجّل فاتورة غير مدفوعة.</div></li><li><span>2</span><div><b>Confirm:</b> يُدخل العميل الرمز فتُؤكَّد المعاملة وتُدفع الفاتورة.</div></li></ol>
+   <div class="note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>مبالغ هذه البوابة بالدينار الليبي بصيغة عشرية (مثل <span class="ltr">25.50</span>) وليست بالوحدة الصغرى <span class="ltr">amount_minor</span>.</span></div></div>
+   ${box("الخطوة 1: Send OTP",`<p>يتحقق من هوية العميل، يرسل OTP، ويسجّل فاتورة غير مدفوعة.</p>
+    ${ep("POST",V,"يرسل رمز OTP إلى رقم هاتف العميل لبدء المعاملة.")}
+    <h4>Headers</h4>${prm(HDR)}
+    <h4>Request Body</h4>${prm([["mobile_number*","String","يبدأ بـ <span class=\"ltr\">091</span> أو <span class=\"ltr\">093</span>"],["birth_year*","String","سنة الميلاد، 4 أرقام <span class=\"ltr\">XXXX</span>"],["amount*","String",amt]])}
+    <h4>الاستجابات</h4>${errs([["200 OK","استجابة ناجحة"],["400 Bad Request","استجابة خطأ"]])}
+    ${cb("استجابة 200",J({status:200,result:{process_id:"xxxxxxxxxxxxx"},message:"OTP has been sent to your mobile number"}))}
+    ${cb("طلب (cURL)",["curl --location --request POST '"+V+"' \\","--header 'X-API-KEY: [API_KEY]' \\","--header 'Authorization: Bearer [ACCESS_TOKEN]' \\","--form 'mobile_number=\"[MOBILE_NUMBER]\"' \\","--form 'amount=\"[AMOUNT]\"' \\","--form 'birth_year=\"[BIRTH_YEAR]\"'"].join("\n"))}`,true)}
+   ${box("الخطوة 2: Confirm",`<p>يدفع المعاملة غير المدفوعة.</p>
+    ${ep("POST",C,"يؤكد المعاملة ويدفعها بعد إدخال رمز OTP.")}
+    <h4>Headers</h4>${prm(HDR)}
+    <h4>Request Body</h4>${prm([["process_id*","String","معرّف العملية، يُرجَع في خطوة Send OTP"],["code*","String","رمز OTP المرسل إلى هاتف العميل"],["amount*","String",amt],["invoice_no*","String","رقم الفاتورة المرتبط بالمعاملة، يجب أن يكون فريداً وغير مستخدم سابقاً"],["customer_ip","String","عنوان IP الخاص بالعميل (اختياري)"]])}
+    <h4>الاستجابات</h4>${errs([["200 OK","استجابة ناجحة"],["400 Bad Request","استجابة خطأ"]])}
+    ${cb("استجابة 200",J({status:200,result:{transaction_id:"xxxxxxxxxxxxx",amount:"xxxxxxxxxxxxx"},message:"Transaction completed successfully"}))}
+    ${cb("طلب (cURL)",["curl --location --request POST '"+C+"' \\","--header 'X-API-KEY: [API_KEY]' \\","--header 'Authorization: Bearer [ACCESS_TOKEN]' \\","--form 'code=\"[OTP]\"' \\","--form 'amount=\"[AMOUNT]\"' \\","--form 'invoice_no=\"[INVOICE_NO]\"' \\","--form 'process_id=\"[PROCESS_ID]\"' \\","--form 'customer_ip=\"[CUSTOMER_IP]\"'"].join("\n"))}`,true)}`;
+  };
+  const GWD={sadad:{name:"Sadad",av:"س",sub:"خدمة دفع عبر الموبايل مقدّمة من المدار",re:/sadad|سداد/i,doc:sadadDoc}};
+  if(docGw&&GWD[docGw])return `<div class="gdoc"><button class="btn sm" data-dg="" style="margin-bottom:14px">رجوع إلى بوابات الدفع</button>${GWD[docGw].doc()}</div>`;
+  docGw="";
+  const gwRow=(k,n,av,sub)=>k?`<button class="gw gl" data-dg="${k}"><div class="av">${av}</div><div class="inf"><div class="nm">${n}</div><div class="sb">${sub}</div></div><svg class="chv" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>`
+   :`<div class="gw" style="opacity:.65"><div class="av">${av}</div><div class="inf"><div class="nm">${n}</div><div class="sb">${sub}</div></div></div>`;
+  const extra=Object.values(providers||{}).filter(g=>!Object.values(GWD).some(d=>d.re.test((g.code||"")+" "+(g.display_name||""))));
+  const gwList=`<div class="card"><div class="gwh"><div class="gi"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div><div><h3>بوابات الدفع</h3><p class="mu">اختر بوابة لعرض تفاصيل الربط معها.</p></div></div>
+   ${Object.entries(GWD).map(([k,d])=>gwRow(k,d.name,d.av,d.sub)).join("")}
+   ${extra.map(g=>gwRow("",esc(g.display_name),esc((g.display_name||"?").trim().charAt(0)),"التوثيق قريباً")).join("")}</div>`;
+
   const general=`<p>كل المبالغ بالوحدة الصغرى (<span class="ltr">amount_minor</span>): الدينار الليبي بثلاث خانات عشرية، فـ 30.000 د.ل = <span class="ltr">30000</span>. الدولار واليورو بخانتين.</p>
   <p>عنوان الـ API: <span class="ltr">${esc(BASE)}</span></p>
   <p>المصادقة: ترويسة <span class="ltr">Authorization: Bearer lpk_...</span> بمفتاح من تبويب «مفاتيح API». المفتاح يحدد التاجر والصلاحيات (<span class="ltr">payments:write</span> للإنشاء، <span class="ltr">payments:read</span> للقراءة).</p>
@@ -402,7 +444,8 @@ const views={
   <h4>رموز الأخطاء</h4>
   ${errs([["400 invalid_json","جسم الطلب ليس JSON صحيحاً"],["400 invalid_payment_parameters","مبلغ أو رقم طلب أو عملة غير صالحة (يعيد الحقول المطلوبة)"],["400 idempotency_key_too_long","مفتاح التكرار أطول من 128 حرفاً"],["401 missing_api_key","لا توجد ترويسة Authorization"],["401 invalid_api_key","المفتاح خاطئ أو ملغى أو منتهٍ"],["403 insufficient_scope","المفتاح لا يملك الصلاحية المطلوبة"],["403 merchant_not_active","حساب التاجر غير نشط"],["404 payment_not_found","الدفعة غير موجودة"],["404 route_not_found","مسار غير صحيح"],["409 duplicate_order_or_idempotency_key","رقم الطلب أو مفتاح التكرار مستخدم من قبل"]])}`;
 
-  return `${box("معلومات عامة",general,true)}
+  return `${gwList}
+  ${box("معلومات عامة",general)}
   ${box("واجهة إنشاء الدفعات (للتاجر)",api)}
   <p class="mu">لربط Claude أو أدوات أخرى بحسابك استخدم تبويب «ربط MCP».</p>`;
  },
@@ -534,6 +577,7 @@ function bindActions(){
  if(Date.now()-sweptAt>60000){sweptAt=Date.now();try{sb.functions.invoke("pay-usdt_trc20",{body:{action:"sweep"}}).catch(()=>{})}catch(e){}}
  document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
+ document.querySelectorAll("[data-dg]").forEach(b=>b.onclick=()=>{docGw=b.dataset.dg||"";render();window.scrollTo(0,0)});
  if(tab==="admin"){
   $("#feb").onclick=async()=>{
    const m=$("#fem");m.className="err";m.textContent="";$("#feb").disabled=true;
