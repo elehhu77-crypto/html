@@ -398,8 +398,13 @@ const views={
  },
  async links(){
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
-  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
-  <div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
+  const cf=await q(sb.from("merchant_provider_configs").select("provider_id,enabled,merchant_account_ref").eq("merchant_id",mid));
+  const gws=Object.values(providers).filter(g=>cf.some(c=>c.provider_id===g.id&&c.enabled));
+  const okGw=g=>!!PAY[g.code]&&["active","testing"].includes(g.status)&&(g.code!=="usdt_trc20"||!!cf.find(c=>c.provider_id===g.id)?.merchant_account_ref);
+  const gwOpts=gws.map((g,i)=>`<option value="${esc(g.code)}" ${okGw(g)?"":"disabled"}>${esc(g.display_name)}${okGw(g)?"":" (قريباً)"}</option>`).join("");
+  const gwName=c=>c?(Object.values(providers).find(g=>g.code===c)?.display_name||c):"أي بوابة";
+  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><select id="lp" aria-label="بوابة الدفع">${gwOpts||`<option value="">لا توجد بوابة مفعّلة</option>`}</select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
+  <div class="card">${table(["العنوان","المبلغ","البوابة","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${esc(gwName(x.provider_code))}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
  },
  async mcp(){
   const u=SB_URL+"/functions/v1/mcp";
@@ -550,8 +555,8 @@ function bindActions(){
  if(tab==="links"){
   $("#lb").onclick=async()=>{
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
-   const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:a?toMinor(a,c):null,p_currency:c});
-   if(error)return box.innerHTML=`<div class="err">${esc(error.message)}</div>`;
+   const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:a?toMinor(a,c):null,p_currency:c,p_provider:$("#lp").value||null});
+   if(error)return box.innerHTML=`<div class="err">${esc(({provider_unavailable:"هذه البوابة غير مفعّلة لديك."})[error.message]||error.message)}</div>`;
    const url=location.origin+location.pathname+"?pay="+data;
    box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
   };
@@ -571,7 +576,7 @@ function bindActions(){
 const PAY={usdt_trc20:{name:"USDT (شبكة TRC20)",fields:[],usdt:true}};
 async function payView(tok,p){
  p=p||Object.keys(PAY)[0];
- const cfg=PAY[p];
+ let cfg=PAY[p];
  const page=h=>app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${h}</div>`;
  const bad=m=>page(`<p class="err">${m}</p>`);
  if(!tok||!cfg)return bad("لا توجد طرق دفع متاحة حالياً.");
@@ -580,6 +585,7 @@ async function payView(tok,p){
  const l=data&&data[0];
  if(error||!l)return bad("رابط الدفع غير صالح.");
  if(l.status!=="active")return bad("هذا الرابط غير متاح للدفع.");
+ if(l.provider_code){if(!PAY[l.provider_code])return bad("بوابة الدفع المختارة غير متاحة حالياً.");p=l.provider_code;cfg=PAY[p]}
  let fxr=null;
  if(l.currency!=="USD"){try{const {data:fd}=await sb.rpc("get_fx_rate",{p_currency:l.currency});fxr=Number(fd)>0?Number(fd):null}catch(e){}}
  const eqTxt=minor=>fxr&&minor>0?`≈ <b class="ltr">${usdOf(minor,l.currency,fxr).toFixed(2)} USDT</b> <span class="mu">(1 USD = ${fxr} ${esc(l.currency)})</span>`:"";
