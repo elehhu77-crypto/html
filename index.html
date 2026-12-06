@@ -495,7 +495,7 @@ const views={
   const u=SB_URL+"/functions/v1/mcp";
   const blk=(t,c)=>`<p><b>${t}</b></p><pre>${esc(c)}</pre>`;
   return `<div class="card"><b>سيرفر MCP</b><p class="mu">أنشئ مفتاح API من تبويب «مفاتيح API» ثم ضعه مكان <span class="ltr">lpk_...</span>. المفتاح يحدد التاجر والصلاحيات، ويمكن إلغاؤه في أي وقت.</p>
-  <p>الرابط:</p>${copyBtn(u)}
+  <p>الرابط:</p>${copyBtn(u,1)}
   ${blk("تطبيق Claude (موصّل مخصص) — ضع هذا الرابط وليس غيره، واترك حقول OAuth فارغة",u+"?key=lpk_...")}
   <p class="mu">هذا الرابط يحتوي مفتاحك، فعامله ككلمة سر ولا تشاركه. عند تسريبه ألغِ المفتاح من تبويب «مفاتيح API».</p>
   ${blk("Claude Code",`claude mcp add --transport http libyapay ${u} --header "Authorization: Bearer lpk_..."`)}
@@ -520,7 +520,7 @@ const views={
   const ico={card:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',bank:'<svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>',wallet:'<svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 012-2h11v4"/><rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="16.5" cy="13" r="1.2"/></svg>'};
   const avOf=g=>{const k=((g.code||"")+" "+(g.display_name||"")).toLowerCase();return /usdt|trc/.test(k)?"₮":/بطاقة|card/.test(k)?ico.card:/مصرف|bank/.test(k)?ico.bank:/[^\x00-\x7F]/.test((g.display_name||"")[0]||"")||(g.display_name||"")?esc((g.display_name||"?").trim().charAt(0)):ico.wallet};
   const gwCard=`<div class="card"><div class="gwh"><div class="gi"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div><div><h3>بوابات الدفع</h3><p class="mu">فعّل البوابات التي تريد استقبال الدفع بها.</p></div></div>
-  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="gw${on?" on":""}"><div class="av">${avOf(g)}</div><div class="inf"><div class="nm">${esc(g.display_name)} ${tag(g.status)}</div><div class="sb">${on?"مفعّلة":"معطّلة"} · العمولة <b>${fees[g.id]||0}%</b></div></div><label class="sw"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"} aria-label="${esc(g.display_name)}"><i></i></label></div>`}).join("")}
+  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="gw${on?" on":""}"><div class="av">${avOf(g)}</div><div class="inf"><div class="nm">${esc(g.display_name)} ${on?tag(g.status):`<span class="tag s-disabled">غير نشط</span>`}</div><div class="sb">${on?"مفعّلة":"معطّلة"} · العمولة <b>${fees[g.id]||0}%</b></div></div><label class="sw"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"} aria-label="${esc(g.display_name)}"><i></i></label></div>`}).join("")}
   <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}
   </div>`;
   const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
@@ -569,7 +569,7 @@ async function detail(id){
 const toMinor=(v,c)=>Math.round(parseFloat(v)*(c==="LYD"?1000:100));
 // يطابق حساب الخادم: تقريب لأعلى لأقرب سنت. rate = عدد وحدات العملة مقابل 1 دولار
 const usdOf=(minor,c,rate)=>c==="USD"?minor/100:Math.ceil(Math.round((minor/(c==="LYD"?1000:100)/rate)*100*1e6)/1e6)/100;
-const copyBtn=t=>`<div class="row" style="margin-top:8px"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"><button class="btn" onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
+const copyBtn=(t,fx)=>`<div class="row" style="margin-top:8px${fx?";flex-wrap:nowrap":""}"><input class="ltr" readonly value="${esc(t)}" onclick="this.select()"${fx?` style="flex:0 1 235px;width:235px;min-width:0"`:""}><button class="btn" ${fx?`style="flex:0 0 100px;width:100px;min-width:0;padding-inline:0" `:""}onclick="navigator.clipboard.writeText(this.previousElementSibling.value);this.textContent='تم النسخ'">نسخ</button></div>`;
 function withdrawDone(amount){
  cclear();
  app.innerHTML=`<div class="card ctr" style="text-align:center"><div style="font-size:52px;color:var(--ok)">✔</div><h2>تم إرسال طلب السحب</h2><p><b>${amount}</b></p><p>تم استلام طلبك بنجاح، وسيتم إيداع المبلغ في حسابك المصرفي في أقل من 6 ساعات.</p><button class="btn pr" id="bk">العودة إلى المحفظة</button></div>`;
@@ -668,7 +668,7 @@ function bindActions(){
    const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:toMinor(a,c),p_currency:c,p_provider:$("#lp").value||null});
    if(error)return box.innerHTML=`<div class="err">${esc(({provider_unavailable:"هذه البوابة غير مفعّلة لديك."})[error.message]||error.message)}</div>`;
    const url=location.origin+location.pathname+"?pay="+data;
-   box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
+   box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url,1)}`;
   };
   document.querySelectorAll("[data-cl]").forEach(b=>b.onclick=async()=>{const u=location.origin+location.pathname+"?pay="+b.dataset.cl;try{await navigator.clipboard.writeText(u);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ";prompt("انسخ الرابط:",u)}setTimeout(()=>b.textContent="نسخ الرابط",1500)});
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render(true)});
@@ -677,7 +677,7 @@ function bindActions(){
   $("#kb").onclick=async()=>{
    const {data,error}=await sb.rpc("create_api_key",{p_merchant:mid,p_label:$("#kl").value,p_environment:$("#ke").value});
    if(error)return $("#kr").innerHTML=`<div class="err">${esc(error.message)}</div>`;
-   $("#kr").innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ المفتاح الآن، لن يظهر مرة أخرى:</p>${copyBtn(data)}`;
+   $("#kr").innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ المفتاح الآن، لن يظهر مرة أخرى:</p>${copyBtn(data,1)}`;
   };
   document.querySelectorAll("[data-rk]").forEach(b=>b.onclick=async()=>{if(!confirm("إلغاء هذا المفتاح نهائياً؟"))return;const {error}=await sb.rpc("revoke_api_key",{p_key:b.dataset.rk});if(error)alert(error.message);else render(true)});
  }
