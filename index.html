@@ -383,6 +383,10 @@ const views={
   const r=await q(sb.rpc("admin_list_withdrawals",{p_status:adminFilter||null}));
   const fr=Object.fromEntries((await q(sb.rpc("get_fx_rates"))).map(x=>[x.currency,x]));
   const pf=await q(sb.rpc("get_provider_fees"));
+  let pa="";try{const {data:pd}=await sb.rpc("get_platform_usdt_address");pa=pd||""}catch(e){}
+  const paCard=`<div class="card"><b>عنوان استقبال USDT للمنصة (TRC20)</b><p class="mu">تذهب كل دفعات USDT من جميع التجار إلى هذا العنوان، ثم تُضاف لأرصدتهم بعد خصم العمولة ويسحبونها عبر طلبات السحب.</p>
+  <div class="row"><input id="pa" class="ltr" dir="ltr" placeholder="T... عنوان TRC20" value="${esc(pa)}" autocomplete="off" spellcheck="false"></div>
+  <button class="btn pr" id="pab">حفظ العنوان</button><div class="err" id="pam"></div><p class="mu">تنبيه: تغيير العنوان يسري على الفواتير الجديدة فقط. تأكد منه جيداً، فالتحويلات الخاطئة لا تُسترجع.</p></div>`;
   const feeCard=`<div class="card"><b>عمولة البوابات</b><p class="mu">نسبة مئوية تُخصم من كل دفعة ناجحة قبل إضافتها لرصيد التاجر (مثال: 2.5).</p>
   ${pf.map(f=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1;min-width:0">${esc(f.display_name)} ${tag(f.status)}</span><input class="ltr" style="flex:none;width:100px;min-width:0" type="number" inputmode="decimal" min="0" max="50" step="0.01" data-fee="${f.provider_id}" value="${Number(f.percent)}"><b style="flex:none;min-width:0">%</b></div>`).join("")}
   <button class="btn pr" id="feb">حفظ العمولات</button><div class="err" id="fem"></div></div>`;
@@ -391,7 +395,7 @@ const views={
   <button class="btn pr" id="fxb">حفظ السعر</button><div class="err" id="fxm"></div></div>`;
   const opts=["","requested","under_review","approved","paid","rejected","cancelled"];
   const acts=s=>s==="requested"?[["review","مراجعة"],["approve","موافقة"],["reject","رفض"]]:s==="under_review"?[["approve","موافقة"],["reject","رفض"]]:s==="approved"?[["pay","تم التحويل"],["reject","رفض"]]:[];
-  return fxCard+feeCard+`<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
+  return paCard+fxCard+feeCard+`<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
   <div class="card"><b>طلبات السحب</b>${table(["التاجر","المبلغ","المصرف / صاحب الحساب","رقم الحساب","الحالة","التاريخ","ملاحظة","إجراء"],r.map(x=>`<tr><td>${esc(x.merchant_name)}</td><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(x.payout_destination_ref||"—")}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${esc(x.merchant_note||x.admin_note||"—")}</td><td>${acts(x.status).map(([a,l])=>`<button class="btn ${a==="pay"?"pr":""}" data-wa="${x.id}" data-act="${a}">${l}</button>`).join(" ")}</td></tr>`))}
   <p class="mu">«تم التحويل» تخصم المبلغ نهائياً من الرصيد المحجوز. «رفض» يعيد المبلغ لرصيد التاجر المتاح.</p></div>`;
  },
@@ -405,7 +409,7 @@ const views={
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
   const cf=await q(sb.from("merchant_provider_configs").select("provider_id,enabled,merchant_account_ref").eq("merchant_id",mid));
   const gws=Object.values(providers).filter(g=>cf.some(c=>c.provider_id===g.id&&c.enabled));
-  const okGw=g=>!!PAY[g.code]&&["active","testing"].includes(g.status)&&(g.code!=="usdt_trc20"||!!cf.find(c=>c.provider_id===g.id)?.merchant_account_ref);
+  const okGw=g=>!!PAY[g.code]&&["active","testing"].includes(g.status);
   const gwOpts=gws.map((g,i)=>`<option value="${esc(g.code)}" ${okGw(g)?"":"disabled"}>${esc(g.display_name)}${okGw(g)?"":" (قريباً)"}</option>`).join("");
   const gwName=c=>c?(Object.values(providers).find(g=>g.code===c)?.display_name||c):"أي بوابة";
   return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><select id="lp" aria-label="بوابة الدفع">${gwOpts||`<option value="">لا توجد بوابة مفعّلة</option>`}</select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
@@ -438,15 +442,12 @@ const views={
   const fees=Object.fromEntries((await q(sb.rpc("get_provider_fees"))).map(x=>[x.provider_id,Number(x.percent)]));
   const canEdit=["owner","admin"].includes(memberships.find(x=>x.merchant_id===mid)?.role);
   const gwCard=`<div class="card"><b>بوابات الدفع المدعومة</b><p class="mu">فعّل البوابات التي تريد استقبال الدفع بها وعطّل الباقي. تُخصم نسبة العمولة تلقائياً من كل دفعة ناجحة قبل إضافتها إلى رصيدك.</p>
-  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;border-bottom:1px dashed var(--bd);padding-bottom:10px"><div style="min-width:0"><b>${esc(g.display_name)}</b> ${tag(g.status)}<div class="mu em">العمولة: <b>${fees[g.id]||0}%</b>${g.code==="usdt_trc20"&&!c?.merchant_account_ref?" · أدخل عنوان محفظتك أدناه أولاً":""}</div></div><label style="flex:none;min-width:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"}>${on?"مفعّلة":"معطّلة"}</label></div>`}).join("")}
+  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;border-bottom:1px dashed var(--bd);padding-bottom:10px"><div style="min-width:0"><b>${esc(g.display_name)}</b> ${tag(g.status)}<div class="mu em">العمولة: <b>${fees[g.id]||0}%</b></div></div><label style="flex:none;min-width:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"}>${on?"مفعّلة":"معطّلة"}</label></div>`}).join("")}
   <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}</div>`;
   const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
   const usdtCard=uid?`<div class="card"><b>استقبال USDT (شبكة TRC20)</b>
-  <p class="mu">ضع عنوان محفظتك على شبكة TRON. تذهب الأموال مباشرة إلى محفظتك، ويتأكد النظام من التحويل على الشبكة تلقائياً. تُحوَّل روابط الدفع بالدينار إلى USDT حسب سعر الصرف في النظام (الحد الأدنى 1 USDT، ويُضاف كسر صغير للمبلغ لتمييز كل طلب).</p>
-  <div class="row"><input id="ua" class="ltr" dir="ltr" placeholder="T... عنوان TRC20" value="${esc(uc?.merchant_account_ref||"")}" autocomplete="off" spellcheck="false"></div>
-  <div class="row"><label><input type="checkbox" id="ue" ${uc?.enabled?"checked":""}> تفعيل الدفع بـ USDT</label></div>
-  <div class="err" id="um"></div><div class="row"><button class="btn pr" id="ub">حفظ</button></div>
-  <p class="mu">تنبيه: تأكد من العنوان جيداً، فالتحويلات ذات الشبكة الخاطئة أو العنوان الخاطئ لا تُسترجع.</p></div>`:"";
+  <p class="mu">يُدفع المبلغ إلى محفظة المنصة، ثم يُضاف إلى رصيدك بعد خصم العمولة مباشرة عند تأكيد التحويل على الشبكة. لاستلام أموالك اطلب سحباً من تبويب «المحفظة» وتتم التسوية معك من المنصة.</p>
+  <p class="mu">لا تحتاج لإدخال عنوان محفظة. فعّل «USDT (شبكة TRC20)» من القائمة أعلاه فقط.</p></div>`:"";
   return gwCard+usdtCard;
  },
  async webhooks(){
@@ -514,6 +515,15 @@ function bindActions(){
    }
    $("#feb").disabled=false;m.className="s-succeeded";m.textContent="تم حفظ العمولات.";
   };
+  if($("#pab"))$("#pab").onclick=async()=>{
+   const a=$("#pa").value.trim(),m=$("#pam");m.className="err";m.textContent="";
+   if(!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a))return m.textContent="عنوان TRON غير صالح (يبدأ بحرف T ويتكون من 34 خانة).";
+   $("#pab").disabled=true;
+   const {error}=await sb.rpc("admin_set_platform_usdt_address",{p_address:a});
+   $("#pab").disabled=false;
+   if(error)return m.textContent=({"Not authorized":"غير مصرّح لك.",invalid_address:"عنوان TRON غير صالح."})[error.message]||error.message;
+   m.className="s-succeeded";m.textContent="تم الحفظ.";
+  };
   $("#fxb").onclick=async()=>{
    const m=$("#fxm");m.className="err";m.textContent="";let n=0;
    $("#fxb").disabled=true;
@@ -563,21 +573,9 @@ function bindActions(){
   document.querySelectorAll("[data-pe]").forEach(cb=>cb.onchange=async()=>{
    const m=$("#pem");m.textContent="";cb.disabled=true;
    const {error}=await sb.rpc("set_provider_enabled",{p_merchant:mid,p_provider:cb.dataset.pe,p_enabled:cb.checked});
-   if(error){cb.checked=!cb.checked;cb.disabled=false;m.textContent=({"not allowed":"للمالك أو المدير فقط.",address_required:"أدخل عنوان محفظة USDT واحفظه أولاً ثم فعّل البوابة.",provider_unavailable:"هذه البوابة غير متاحة حالياً."})[error.message]||error.message;return}
+   if(error){cb.checked=!cb.checked;cb.disabled=false;m.textContent=({"not allowed":"للمالك أو المدير فقط.",platform_address_missing:"عنوان استقبال المنصة غير محدد بعد، تواصل مع إدارة المنصة.",provider_unavailable:"هذه البوابة غير متاحة حالياً."})[error.message]||error.message;return}
    render(true);
   });
- }
- if(tab==="providers"&&$("#ub")){
-  $("#ub").onclick=async()=>{
-   const a=$("#ua").value.trim(),en=$("#ue").checked,m=$("#um");m.className="err";m.textContent="";
-   if(a&&!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a))return m.textContent="عنوان TRON غير صالح (يبدأ بحرف T ويتكون من 34 خانة).";
-   if(en&&!a)return m.textContent="أدخل العنوان قبل التفعيل.";
-   $("#ub").disabled=true;
-   const {error}=await sb.rpc("set_usdt_config",{p_merchant:mid,p_address:a,p_enabled:en});
-   $("#ub").disabled=false;
-   if(error)return m.textContent=({"not allowed":"للمالك أو المدير فقط.",invalid_address:"عنوان TRON غير صالح."})[error.message]||error.message;
-   m.className="s-succeeded";m.textContent="تم الحفظ.";
-  };
  }
  if(tab==="links"){
   $("#lb").onclick=async()=>{
