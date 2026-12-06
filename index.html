@@ -18,6 +18,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-y;over
 body{margin:0;width:100%;min-height:100vh;min-height:100dvh;overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--tx);-webkit-user-select:none;user-select:none;line-height:1.5}
 input,pre,.sel,.ltr{-webkit-user-select:text;user-select:text}
 button{touch-action:manipulation}
+.bkpick{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366788a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 10px center;background-size:18px;padding-left:34px!important}
+.bkp{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.42);display:flex;align-items:flex-end}
+.bkp .pn{width:100%;max-height:80dvh;display:flex;flex-direction:column;background:var(--card);border-radius:24px 24px 0 0;padding:10px 14px calc(14px + var(--sab))}
+.bkp h3{margin:6px 0 10px;font-size:16px;text-align:center}
+.bkp .ls{overflow-y:auto;margin-top:10px}
+.bkp .ls button{display:block;width:100%;text-align:right;padding:13px 12px;min-height:46px;border:0;border-bottom:1px solid var(--bd);background:none;color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.bkp .ls button.on{color:var(--pr);background:var(--pr2)}
+.bkp .ls button:active{background:var(--pr2)}
 /* header */
 header{position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:calc(10px + var(--sat)) 14px 10px;background:var(--card);border-bottom:1px solid var(--bd)}
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
@@ -360,7 +368,7 @@ const views={
    :!usable.length?`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`
    :`<div class="card"><b>طلب سحب</b>
    <div class="row" style="margin-top:10px"><select id="wc" hidden style="display:none">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" min="0" step="0.001" placeholder="المبلغ"></div>
-   <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
+   <div class="row"><input id="wbk" class="bkpick" readonly placeholder="اسم المصرف (اختر من القائمة)" autocomplete="off"><input id="wh" placeholder="اسم صاحب الحساب"></div>
    <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
    <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
    <div class="err" id="we"></div><button class="btn pr" id="wb">إرسال طلب السحب</button></div>`;
@@ -379,7 +387,7 @@ const views={
   if(!usable.length)return back+`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`;
   return back+`<div class="card"><b>بيانات السحب</b>
    <div class="row" style="margin-top:10px"><select id="wc" hidden style="display:none">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ"></div>
-   <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
+   <div class="row"><input id="wbk" class="bkpick" readonly placeholder="اسم المصرف (اختر من القائمة)" autocomplete="off"><input id="wh" placeholder="اسم صاحب الحساب"></div>
    <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
    <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
    <div class="err" id="we"></div><button class="btn pr" id="wb" style="width:100%">إرسال طلب السحب</button></div>`;
@@ -816,6 +824,26 @@ document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault
 })();
 const payTok=new URLSearchParams(location.search).get("pay");
 payTok?payView(payTok,new URLSearchParams(location.search).get("p")):boot();
+</script>
+<script>
+(function(){
+const BANKS=["مصرف الجمهورية","المصرف التجاري الوطني","مصرف الوحدة","مصرف الصحارى","مصرف شمال أفريقيا","مصرف الأمان للتجارة والاستثمار","مصرف الواحة","مصرف التجارة والتنمية","مصرف الوفاء","مصرف المتوسط","مصرف الإجماع العربي","مصرف السراي للتجارة والتنمية","مصرف اليقين","مصرف الأمة","المصرف الليبي الخارجي","المصرف الإسلامي الليبي","مصرف الزاوية للتجارة والتنمية","مصرف النوران","المصرف الأهلي الليبي","مصرف التضامن","المصرف الزراعي","مصرف الادخار والاستثمار العقاري","مصرف ليبيا المركزي"].sort((a,b)=>a.localeCompare(b,"ar"));
+const OTHER="أخرى (اكتب الاسم)";
+function open(inp){
+ const d=document.createElement("div");d.className="bkp";
+ d.innerHTML='<div class="pn" role="dialog" aria-modal="true"><div class="grab"></div><h3>اختر المصرف</h3><input type="search" placeholder="بحث..." autocomplete="off"><div class="ls"></div></div>';
+ const ls=d.querySelector(".ls"),sr=d.querySelector("input");
+ const draw=()=>{const t=sr.value.trim();const items=BANKS.filter(b=>!t||b.includes(t)).concat(!t||OTHER.includes(t)?[OTHER]:[]);
+  ls.innerHTML="";items.forEach(b=>{const x=document.createElement("button");x.type="button";x.textContent=b;if(b===inp.value)x.className="on";x.onclick=()=>{
+   if(b===OTHER){d.remove();inp.readOnly=false;inp.value="";inp.focus();return}
+   inp.readOnly=true;inp.value=b;d.remove();inp.dispatchEvent(new Event("input",{bubbles:true}))};ls.appendChild(x)});
+  if(!items.length)ls.innerHTML='<p class="mu" style="text-align:center">لا نتائج</p>'};
+ sr.oninput=draw;draw();
+ d.onclick=e=>{if(e.target===d)d.remove()};
+ document.body.appendChild(d);
+}
+document.addEventListener("click",e=>{const i=e.target.closest&&e.target.closest("input.bkpick");if(i&&i.readOnly){e.preventDefault();i.blur();open(i)}});
+})();
 </script>
 </body>
 </html>
