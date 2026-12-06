@@ -374,36 +374,8 @@ const views={
   <h4>رموز الأخطاء</h4>
   ${errs([["400 invalid_json","جسم الطلب ليس JSON صحيحاً"],["400 invalid_payment_parameters","مبلغ أو رقم طلب أو عملة غير صالحة (يعيد الحقول المطلوبة)"],["400 idempotency_key_too_long","مفتاح التكرار أطول من 128 حرفاً"],["401 missing_api_key","لا توجد ترويسة Authorization"],["401 invalid_api_key","المفتاح خاطئ أو ملغى أو منتهٍ"],["403 insufficient_scope","المفتاح لا يملك الصلاحية المطلوبة"],["403 merchant_not_active","حساب التاجر غير نشط"],["404 payment_not_found","الدفعة غير موجودة"],["404 route_not_found","مسار غير صحيح"],["409 duplicate_order_or_idempotency_key","رقم الطلب أو مفتاح التكرار مستخدم من قبل"]])}`;
 
-  const flow=(code,phone,birth)=>{
-   const startBody={action:"start",token:"pl_…",phone:"0912345678"};if(birth)startBody.birth_year=1990;
-   return `<h4>1) رابط الدفع</h4><p>أنشئ رابطاً من تبويب «روابط الدفع» واختر البوابة، فيخرج بهذا الشكل:</p>${cb("الرابط",location.origin+location.pathname+"?pay=pl_…&p="+code)}
-   <h4>2) بدء الدفع (إرسال رمز التحقق)</h4>${ep("POST","/functions/v1/pay-"+code,"تستدعيها صفحة الدفع نفسها. المبلغ يُرسل فقط إذا كان الرابط مفتوح المبلغ (amount_minor).")}
-   ${cb("طلب (curl)",["curl -X POST "+FN+"/pay-"+code+" \\","  -H \"apikey: "+SB_KEY+"\" \\","  -H \"Content-Type: application/json\" \\","  -d '"+JSON.stringify(startBody)+"'"].join("\n"))}
-   ${cb("استجابة ناجحة",J({ref:"b7e2…-session-id"}))}
-   <h4>3) تأكيد الدفع</h4>
-   ${cb("طلب",J({action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"}))}
-   ${cb("نجاح",J({status:"succeeded"}))}
-   ${cb("رمز خاطئ (يمكن إعادة المحاولة)",J({status:"failed",message:"رمز التحقق غير صحيح أو انتهت صلاحيته."}))}
-   <h4>أخطاء الاستجابة</h4><p class="mu">كل الردود بحالة HTTP 200. افحص الحقل <span class="ltr">error</span> أو <span class="ltr">status</span> وليس رمز HTTP.</p>
-   ${cb("خطأ",J({error:"رقم الهاتف غير صحيح."}))}
-   ${errs([["رقم الهاتف غير صحيح.","يجب أن يبدأ بـ 09 ويتكون من 10 أرقام"],["سنة الميلاد غير صحيحة.","بين 1920 وقبل 10 سنوات من الآن"],["رابط الدفع غير صالح.","التوكن خاطئ"],["هذا الرابط غير متاح للدفع.","الرابط معطّل أو مدفوع أو منتهٍ أو التاجر غير نشط"],["هذه الطريقة غير متاحة لهذا التاجر.","البوابة غير مفعّلة للتاجر"],["محاولات كثيرة…","أكثر من 20 جلسة خلال 10 دقائق لنفس الرابط"],["انتهت صلاحية الجلسة…","مرّت 15 دقيقة على بدء الجلسة"],["تجاوزت عدد المحاولات…","5 محاولات خاطئة للرمز"],["تم دفع هذا الطلب مسبقاً.","الجلسة مكتملة"]])}`;
-  };
-  const stat=c=>providers&&Object.values(providers).find(x=>x.code===c);
-  const st=c=>stat(c)?tag(stat(c).status):"";
-  const gw=(code,startBody,startRes,confirmBody)=>{
-   const url=`<p><span class="tag mt">POST</span><span class="ltr">${esc(FN+"/pay-"+code)}</span></p>`;
-   return `<h4>بدء الدفع</h4>${url}${cb("إرسال (JSON)",J(startBody))}${cb("استجابة (JSON)",J(startRes))}`
-   +(confirmBody?`<h4>تأكيد الدفع</h4>${url}${cb("إرسال (JSON)",J(confirmBody))}${cb("استجابة (JSON)",J({status:"succeeded"}))}`:"");
-  };
-  const sadad=gw("sadad",{action:"start",token:"pl_…",phone:"0912345678",birth_year:1990},{ref:"b7e2…-session-id"},{action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"});
-  const edfali=gw("edfali",{action:"start",token:"pl_…",phone:"0912345678"},{ref:"b7e2…-session-id"},{action:"confirm",token:"pl_…",ref:"b7e2…-session-id",otp:"123456"});
-  const moam=gw("moamalat",{action:"start",token:"pl_…"},{url:"https://…"},null);
-
   return `${box("معلومات عامة",general,true)}
   ${box("واجهة إنشاء الدفعات (للتاجر)",api)}
-  ${box(`<span>سداد ${st("sadad")}</span>`,sadad)}
-  ${box(`<span>إدفعلي ${st("edfali")}</span>`,edfali)}
-  ${box(`<span>البطاقة المصرفية ${st("moamalat")}</span>`,moam)}
   <p class="mu">لربط Claude أو أدوات أخرى بحسابك استخدم تبويب «ربط MCP».</p>`;
  },
  async admin(){
@@ -421,10 +393,7 @@ const views={
  },
  async links(){
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
-  const cf=await q(sb.from("merchant_provider_configs").select("provider_id").eq("merchant_id",mid).eq("enabled",true));
-  let codes=cf.map(c=>providers[c.provider_id]?.code).filter(c=>PAY[c]);if(!codes.length)codes=Object.keys(PAY);
-  const popts=codes.map(c=>`<option value="${c}">${esc(PAY[c].name)}</option>`).join("");
-  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ (اتركه فارغاً لمبلغ مفتوح)"><select id="lp">${popts}</select><select id="lc"><option>LYD</option><option>USD</option><option>EUR</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
+  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ (اتركه فارغاً لمبلغ مفتوح)"><select id="lc"><option>LYD</option><option>USD</option><option>EUR</option></select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
   <div class="card">${table(["العنوان","المبلغ","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
  },
  async mcp(){
@@ -542,7 +511,7 @@ function bindActions(){
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
    const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:a?toMinor(a,c):null,p_currency:c});
    if(error)return box.innerHTML=`<div class="err">${esc(error.message)}</div>`;
-   const url=location.origin+location.pathname+"?pay="+data+"&p="+encodeURIComponent($("#lp").value);
+   const url=location.origin+location.pathname+"?pay="+data;
    box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
   };
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render(true)});
@@ -558,16 +527,12 @@ function bindActions(){
 }
 
 
-const PAY={
- sadad:{name:"سداد",fields:[["phone","رقم هاتف سداد","tel","09XXXXXXXX"],["birth_year","سنة الميلاد","number","مثال: 1990"]],otp:true},
- edfali:{name:"إدفعلي",fields:[["phone","رقم هاتف إدفعلي","tel","09XXXXXXXX"]],otp:true},
- moamalat:{name:"بطاقة مصرفية",fields:[],otp:false}
-};
+const PAY={};
 async function payView(tok,p){
  const cfg=PAY[p];
  const page=h=>app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${h}</div>`;
  const bad=m=>page(`<p class="err">${m}</p>`);
- if(!tok||!cfg)return bad("رابط الدفع غير صالح.");
+ if(!tok||!cfg)return bad("لا توجد طرق دفع متاحة حالياً.");
  app.innerHTML=`<div class="card ctr">${sk(40,18)}${sk(65,14,16)}${sk(90,28,18)}${sk(100,46,22)}</div>`;
  const {data,error}=await sb.rpc("get_payment_link_public",{p_token:tok});
  const l=data&&data[0];
