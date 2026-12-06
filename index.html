@@ -162,6 +162,33 @@ h1{font-weight:800;letter-spacing:-.2px}
 .bn{background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 -6px 20px rgba(16,32,43,.06);border-top-color:transparent}
 .bn .i{width:58px;height:32px;border-radius:16px}
 .bn button.on{font-weight:800}
+/* gateways — app style */
+.gwh{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.gwh .gi{width:42px;height:42px;border-radius:14px;background:var(--pr2);color:var(--pr);display:grid;place-items:center;flex:none}
+.gwh .gi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.gwh h3{margin:0;font-size:17px;font-weight:800}
+.gwh p{margin:2px 0 0;font-size:13px}
+.gw{display:flex;align-items:center;gap:12px;padding:12px;margin-top:10px;border-radius:16px;background:var(--bg);border:1px solid var(--bd)}
+.gw.on{background:var(--pr2);border-color:color-mix(in srgb,var(--pr) 30%,transparent)}
+.gw .av{width:44px;height:44px;border-radius:14px;background:var(--card);color:var(--pr);display:grid;place-items:center;flex:none;font-weight:800;font-size:19px;box-shadow:0 1px 3px rgba(16,32,43,.08)}
+.gw .av svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.gw .inf{flex:1;min-width:0}
+.gw .nm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;font-size:15px}
+.gw .sb{font-size:12.5px;color:var(--mu);margin-top:3px}
+.gw.on .sb b{color:var(--pr)}
+.sw{position:relative;width:52px;height:32px;flex:none;display:block;margin:0}
+.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:2;min-height:0;border:0;-webkit-appearance:none;appearance:none}
+.sw i{position:absolute;inset:0;border-radius:99px;background:color-mix(in srgb,var(--mu) 35%,transparent);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.28);transition:transform .2s}
+.sw input:checked+i{background:var(--pr)}
+.sw input:checked+i::after{transform:translateX(-20px)}
+.sw input:disabled{cursor:not-allowed}
+.sw input:disabled+i{opacity:.45}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--pr2);color:var(--tx);font-size:14px;margin-top:12px}
+.note svg{width:20px;height:20px;flex:none;margin-top:2px;fill:none;stroke:var(--pr);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.steps li span{width:26px;height:26px;border-radius:50%;background:var(--pr);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
 </style>
 </head>
 <body>
@@ -324,7 +351,7 @@ const views={
   const form=!canWd?`<div class="card"><p class="mu">طلب السحب متاح لمالك الحساب أو المدير فقط.</p></div>`
    :!usable.length?`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`
    :`<div class="card"><b>طلب سحب</b>
-   <div class="row" style="margin-top:10px"><select id="wc">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" min="0" step="0.001" placeholder="المبلغ"></div>
+   <div class="row" style="margin-top:10px"><select id="wc" hidden style="display:none">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" min="0" step="0.001" placeholder="المبلغ"></div>
    <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
    <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
    <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
@@ -343,7 +370,7 @@ const views={
   if(!canWd)return back+`<div class="card"><p class="mu">طلب السحب متاح لمالك الحساب أو المدير فقط.</p></div>`;
   if(!usable.length)return back+`<div class="card"><b>طلب سحب</b><p class="mu">لا يوجد رصيد متاح للسحب حالياً.</p></div>`;
   return back+`<div class="card"><b>بيانات السحب</b>
-   <div class="row" style="margin-top:10px"><select id="wc">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ"></div>
+   <div class="row" style="margin-top:10px"><select id="wc" hidden style="display:none">${usable.map(x=>`<option value="${esc(x.currency)}" data-av="${x.available_minor}">${esc(x.currency)} (المتاح ${money(x.available_minor,x.currency)})</option>`).join("")}</select><input id="wa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ"></div>
    <div class="row"><input id="wbk" placeholder="اسم المصرف"><input id="wh" placeholder="اسم صاحب الحساب"></div>
    <div class="row"><input id="wn" class="ltr" placeholder="رقم الحساب المصرفي / IBAN"></div>
    <div class="row"><input id="wo" placeholder="ملاحظة (اختياري)"></div>
@@ -412,7 +439,7 @@ const views={
   const okGw=g=>!!PAY[g.code]&&["active","testing"].includes(g.status);
   const gwOpts=gws.map((g,i)=>`<option value="${esc(g.code)}" ${okGw(g)?"":"disabled"}>${esc(g.display_name)}${okGw(g)?"":" (قريباً)"}</option>`).join("");
   const gwName=c=>c?(Object.values(providers).find(g=>g.code===c)?.display_name||c):"أي بوابة";
-  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><select id="lp" aria-label="بوابة الدفع">${gwOpts||`<option value="">لا توجد بوابة مفعّلة</option>`}</select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
+  return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="اكتب المبلغ"><select id="lc" disabled aria-label="العملة"><option value="LYD">دينار ليبي</option></select><select id="lp" aria-label="بوابة الدفع">${gwOpts||`<option value="">لا توجد بوابة مفعّلة</option>`}</select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
   <div class="card">${table(["العنوان","المبلغ","البوابة","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${esc(gwName(x.provider_code))}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`${lkTok(x)?`<button class="btn pr" data-cl="${esc(lkTok(x))}">نسخ الرابط</button> `:""}<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">${r.some(x=>x.status==="active"&&lkTok(x))?"يمكنك نسخ رابط الدفع في أي وقت ما دام الرابط فعّالاً. بعد التعطيل أو انتهاء الصلاحية لا يمكن نسخه.":"ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط."}</p></div>`;
  },
  async mcp(){
@@ -441,13 +468,16 @@ const views={
   const cat=Object.values(providers);
   const fees=Object.fromEntries((await q(sb.rpc("get_provider_fees"))).map(x=>[x.provider_id,Number(x.percent)]));
   const canEdit=["owner","admin"].includes(memberships.find(x=>x.merchant_id===mid)?.role);
-  const gwCard=`<div class="card"><b>بوابات الدفع المدعومة</b><p class="mu">فعّل البوابات التي تريد استقبال الدفع بها وعطّل الباقي. تُخصم نسبة العمولة تلقائياً من كل دفعة ناجحة قبل إضافتها إلى رصيدك.</p>
-  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;border-bottom:1px dashed var(--bd);padding-bottom:10px"><div style="min-width:0"><b>${esc(g.display_name)}</b> ${tag(g.status)}<div class="mu em">العمولة: <b>${fees[g.id]||0}%</b></div></div><label style="flex:none;min-width:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"}>${on?"مفعّلة":"معطّلة"}</label></div>`}).join("")}
-  <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}</div>`;
+  const ico={card:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',bank:'<svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>',wallet:'<svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 012-2h11v4"/><rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="16.5" cy="13" r="1.2"/></svg>'};
+  const avOf=g=>{const k=((g.code||"")+" "+(g.display_name||"")).toLowerCase();return /usdt|trc/.test(k)?"₮":/بطاقة|card/.test(k)?ico.card:/مصرف|bank/.test(k)?ico.bank:/[^\x00-\x7F]/.test((g.display_name||"")[0]||"")||(g.display_name||"")?esc((g.display_name||"?").trim().charAt(0)):ico.wallet};
+  const gwCard=`<div class="card"><div class="gwh"><div class="gi"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div><div><h3>بوابات الدفع</h3><p class="mu">فعّل البوابات التي تريد استقبال الدفع بها.</p></div></div>
+  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="gw${on?" on":""}"><div class="av">${avOf(g)}</div><div class="inf"><div class="nm">${esc(g.display_name)} ${tag(g.status)}</div><div class="sb">${on?"مفعّلة":"معطّلة"} · العمولة <b>${fees[g.id]||0}%</b></div></div><label class="sw"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"} aria-label="${esc(g.display_name)}"><i></i></label></div>`}).join("")}
+  <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}
+  <div class="note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>تُخصم نسبة العمولة تلقائياً من كل دفعة ناجحة قبل إضافتها إلى رصيدك.</span></div></div>`;
   const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
-  const usdtCard=uid?`<div class="card"><b>استقبال USDT (شبكة TRC20)</b>
-  <p class="mu">يُدفع المبلغ إلى محفظة المنصة، ثم يُضاف إلى رصيدك بعد خصم العمولة مباشرة عند تأكيد التحويل على الشبكة. لاستلام أموالك اطلب سحباً من تبويب «المحفظة» وتتم التسوية معك من المنصة.</p>
-  <p class="mu">لا تحتاج لإدخال عنوان محفظة. فعّل «USDT (شبكة TRC20)» من القائمة أعلاه فقط.</p></div>`:"";
+  const usdtCard=uid?`<div class="card"><div class="gwh"><div class="gi" style="font-weight:800;font-size:20px">₮</div><div><h3>استقبال USDT</h3><p class="mu">شبكة TRC20</p></div></div>
+  <ol class="steps"><li><span>1</span><div>يُدفع المبلغ إلى محفظة المنصة.</div></li><li><span>2</span><div>يُضاف إلى رصيدك بعد خصم العمولة مباشرة عند تأكيد التحويل على الشبكة.</div></li><li><span>3</span><div>لاستلام أموالك اطلب سحباً من تبويب «المحفظة» وتتم التسوية معك من المنصة.</div></li></ol>
+  <div class="note"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>لا تحتاج لإدخال عنوان محفظة. فعّل «USDT (شبكة TRC20)» من القائمة أعلاه فقط.</span></div></div>`:"";
   return gwCard+usdtCard;
  },
  async webhooks(){
@@ -580,7 +610,8 @@ function bindActions(){
  if(tab==="links"){
   $("#lb").onclick=async()=>{
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
-   const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:a?toMinor(a,c):null,p_currency:c,p_provider:$("#lp").value||null});
+   if(!a||!(parseFloat(a)>0))return box.innerHTML=`<div class="err">اكتب المبلغ أولاً.</div>`;
+   const {data,error}=await sb.rpc("create_payment_link",{p_merchant:mid,p_title:$("#lt").value,p_amount_minor:toMinor(a,c),p_currency:c,p_provider:$("#lp").value||null});
    if(error)return box.innerHTML=`<div class="err">${esc(({provider_unavailable:"هذه البوابة غير مفعّلة لديك."})[error.message]||error.message)}</div>`;
    const url=location.origin+location.pathname+"?pay="+data;
    box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
