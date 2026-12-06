@@ -382,12 +382,16 @@ const views={
  async admin(){
   const r=await q(sb.rpc("admin_list_withdrawals",{p_status:adminFilter||null}));
   const fr=Object.fromEntries((await q(sb.rpc("get_fx_rates"))).map(x=>[x.currency,x]));
+  const pf=await q(sb.rpc("get_provider_fees"));
+  const feeCard=`<div class="card"><b>عمولة البوابات</b><p class="mu">نسبة مئوية تُخصم من كل دفعة ناجحة قبل إضافتها لرصيد التاجر (مثال: 2.5).</p>
+  ${pf.map(f=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1;min-width:0">${esc(f.display_name)} ${tag(f.status)}</span><input class="ltr" style="flex:none;width:100px;min-width:0" type="number" inputmode="decimal" min="0" max="50" step="0.01" data-fee="${f.provider_id}" value="${Number(f.percent)}"><b style="flex:none;min-width:0">%</b></div>`).join("")}
+  <button class="btn pr" id="feb">حفظ العمولات</button><div class="err" id="fem"></div></div>`;
   const fxCard=`<div class="card"><b>سعر الصرف للدفع بـ USDT</b><p class="mu">تُحوَّل به روابط الدفع بالدينار أو اليورو إلى USDT عند الدفع. اكتب عدد وحدات العملة التي تساوي دولاراً واحداً (مثال: 1 USD = 7 LYD). يُثبَّت السعر للعميل لحظة بدء الدفع.</p>
   ${["LYD","EUR"].map(c=>`<div class="row" style="align-items:center"><span style="flex:none;min-width:0">1 USD =</span><input class="ltr" id="fx_${c}" type="number" inputmode="decimal" min="0.01" step="0.0001" value="${fr[c]?Number(fr[c].per_usd):""}" placeholder="${c}"><b style="flex:none;min-width:0">${c}</b>${fr[c]?`<span class="mu em" style="flex:none;min-width:0">${dt(fr[c].updated_at)}</span>`:""}</div>`).join("")}
   <button class="btn pr" id="fxb">حفظ السعر</button><div class="err" id="fxm"></div></div>`;
   const opts=["","requested","under_review","approved","paid","rejected","cancelled"];
   const acts=s=>s==="requested"?[["review","مراجعة"],["approve","موافقة"],["reject","رفض"]]:s==="under_review"?[["approve","موافقة"],["reject","رفض"]]:s==="approved"?[["pay","تم التحويل"],["reject","رفض"]]:[];
-  return fxCard+`<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
+  return fxCard+feeCard+`<div class="row"><select id="af">${opts.map(o=>`<option value="${o}" ${o===adminFilter?"selected":""}>${o?ST[o]:"كل الحالات"}</option>`).join("")}</select></div>
   <div class="card"><b>طلبات السحب</b>${table(["التاجر","المبلغ","المصرف / صاحب الحساب","رقم الحساب","الحالة","التاريخ","ملاحظة","إجراء"],r.map(x=>`<tr><td>${esc(x.merchant_name)}</td><td>${money(x.amount_minor,x.currency)}</td><td>${esc(x.payout_destination_label||"—")}</td><td class="ltr">${esc(x.payout_destination_ref||"—")}</td><td>${tag(x.status)}</td><td>${dt(x.requested_at)}</td><td>${esc(x.merchant_note||x.admin_note||"—")}</td><td>${acts(x.status).map(([a,l])=>`<button class="btn ${a==="pay"?"pr":""}" data-wa="${x.id}" data-act="${a}">${l}</button>`).join(" ")}</td></tr>`))}
   <p class="mu">«تم التحويل» تخصم المبلغ نهائياً من الرصيد المحجوز. «رفض» يعيد المبلغ لرصيد التاجر المتاح.</p></div>`;
  },
@@ -430,15 +434,19 @@ const views={
  async providers(){
   const cfg=await q(sb.from("merchant_provider_configs").select("*").eq("merchant_id",mid).order("priority"));
   const cat=Object.values(providers);
+  const fees=Object.fromEntries((await q(sb.rpc("get_provider_fees"))).map(x=>[x.provider_id,Number(x.percent)]));
+  const canEdit=["owner","admin"].includes(memberships.find(x=>x.merchant_id===mid)?.role);
+  const gwCard=`<div class="card"><b>بوابات الدفع المدعومة</b><p class="mu">فعّل البوابات التي تريد استقبال الدفع بها وعطّل الباقي. تُخصم نسبة العمولة تلقائياً من كل دفعة ناجحة قبل إضافتها إلى رصيدك.</p>
+  ${cat.map(g=>{const c=cfg.find(x=>x.provider_id===g.id),on=!!c?.enabled,ok=canEdit&&["active","testing"].includes(g.status);return `<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;border-bottom:1px dashed var(--bd);padding-bottom:10px"><div style="min-width:0"><b>${esc(g.display_name)}</b> ${tag(g.status)}<div class="mu em">العمولة: <b>${fees[g.id]||0}%</b>${g.code==="usdt_trc20"&&!c?.merchant_account_ref?" · أدخل عنوان محفظتك أدناه أولاً":""}</div></div><label style="flex:none;min-width:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-pe="${g.id}" ${on?"checked":""} ${ok?"":"disabled"}>${on?"مفعّلة":"معطّلة"}</label></div>`}).join("")}
+  <div class="err" id="pem"></div>${canEdit?"":`<p class="mu">التفعيل للمالك أو المدير فقط.</p>`}</div>`;
   const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
   const usdtCard=uid?`<div class="card"><b>استقبال USDT (شبكة TRC20)</b>
-  <p class="mu">ضع عنوان محفظتك على شبكة TRON. تذهب الأموال مباشرة إلى محفظتك، ويتأكد النظام من التحويل على الشبكة تلقائياً. يعمل مع روابط الدفع بعملة USD (الحد الأدنى 1 USDT، ويُضاف كسر صغير للمبلغ لتمييز كل طلب).</p>
+  <p class="mu">ضع عنوان محفظتك على شبكة TRON. تذهب الأموال مباشرة إلى محفظتك، ويتأكد النظام من التحويل على الشبكة تلقائياً. تُحوَّل روابط الدفع بالدينار إلى USDT حسب سعر الصرف في النظام (الحد الأدنى 1 USDT، ويُضاف كسر صغير للمبلغ لتمييز كل طلب).</p>
   <div class="row"><input id="ua" class="ltr" dir="ltr" placeholder="T... عنوان TRC20" value="${esc(uc?.merchant_account_ref||"")}" autocomplete="off" spellcheck="false"></div>
   <div class="row"><label><input type="checkbox" id="ue" ${uc?.enabled?"checked":""}> تفعيل الدفع بـ USDT</label></div>
   <div class="err" id="um"></div><div class="row"><button class="btn pr" id="ub">حفظ</button></div>
   <p class="mu">تنبيه: تأكد من العنوان جيداً، فالتحويلات ذات الشبكة الخاطئة أو العنوان الخاطئ لا تُسترجع.</p></div>`:"";
-  return usdtCard+`<div class="card"><b>إعدادات التاجر</b>${table(["المزوّد","مفعّل","الأولوية","مرجع الحساب"],cfg.map(c=>`<tr><td>${esc(pname(c.provider_id))}</td><td>${c.enabled?"نعم":"لا"}</td><td>${c.priority}</td><td class="ltr">${esc(c.merchant_account_ref||"—")}</td></tr>`))}</div>
-  <div class="card"><b>كتالوج المزودين المتاحين</b>${table(["المزوّد","الرمز","الحالة","نمط التكامل","استرداد","ويب هوك"],cat.map(p=>`<tr><td>${esc(p.display_name)}</td><td class="ltr">${esc(p.code)}</td><td>${tag(p.status)}</td><td>${esc(p.integration_mode)}</td><td>${p.supports_refunds?"✔":"—"}</td><td>${p.supports_webhooks?"✔":"—"}</td></tr>`))}</div>`;
+  return gwCard+usdtCard;
  },
  async webhooks(){
   const r=await q(sb.from("merchant_webhooks").select("*").eq("merchant_id",mid));
@@ -495,6 +503,16 @@ function bindActions(){
  document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
  if(tab==="admin"){
+  $("#feb").onclick=async()=>{
+   const m=$("#fem");m.className="err";m.textContent="";$("#feb").disabled=true;
+   for(const i of document.querySelectorAll("[data-fee]")){
+    const x=parseFloat(i.value||"0");
+    if(!(x>=0&&x<=50)){m.textContent="النسبة يجب أن تكون بين 0 و 50.";$("#feb").disabled=false;return}
+    const {error}=await sb.rpc("admin_set_provider_fee",{p_provider:i.dataset.fee,p_percent:x});
+    if(error){m.textContent=({"Not authorized":"غير مصرّح لك.",invalid_percent:"النسبة غير صالحة."})[error.message]||error.message;$("#feb").disabled=false;return}
+   }
+   $("#feb").disabled=false;m.className="s-succeeded";m.textContent="تم حفظ العمولات.";
+  };
   $("#fxb").onclick=async()=>{
    const m=$("#fxm");m.className="err";m.textContent="";let n=0;
    $("#fxb").disabled=true;
@@ -539,6 +557,14 @@ function bindActions(){
    if(error){$("#wb").disabled=false;return err.textContent=WERR[error.message]||error.message;}
    window.wkey=null;withdrawDone(money(minor,c));
   };
+ }
+ if(tab==="providers"){
+  document.querySelectorAll("[data-pe]").forEach(cb=>cb.onchange=async()=>{
+   const m=$("#pem");m.textContent="";cb.disabled=true;
+   const {error}=await sb.rpc("set_provider_enabled",{p_merchant:mid,p_provider:cb.dataset.pe,p_enabled:cb.checked});
+   if(error){cb.checked=!cb.checked;cb.disabled=false;m.textContent=({"not allowed":"للمالك أو المدير فقط.",address_required:"أدخل عنوان محفظة USDT واحفظه أولاً ثم فعّل البوابة.",provider_unavailable:"هذه البوابة غير متاحة حالياً."})[error.message]||error.message;return}
+   render(true);
+  });
  }
  if(tab==="providers"&&$("#ub")){
   $("#ub").onclick=async()=>{
