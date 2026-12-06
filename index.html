@@ -108,6 +108,7 @@ nav.tabs{display:none;gap:6px;overflow-x:auto;margin-bottom:14px}
 #ptr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #ptr.spin svg{animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.lps{display:inline-block;width:16px;height:16px;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px}
 /* skeleton loading */
 .sk{position:relative;overflow:hidden;background:var(--bd);border-radius:8px;height:13px}
 .sk::after{content:"";position:absolute;inset:0;transform:translateX(100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:shm 1.25s ease-in-out infinite}
@@ -235,11 +236,18 @@ function loginView(msg=""){
  const cleanEm=v=>{const m=String(v).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\s]+/g," ").match(EM);return m?m[0]:String(v).replace(/\s+/g,"").trim()};
  $("#em").addEventListener("paste",e=>{const t=(e.clipboardData||window.clipboardData).getData("text");e.preventDefault();$("#em").value=cleanEm(t)});
  $("#em").addEventListener("input",e=>{const el=e.target,m=el.value.match(EM);if(m&&m[0]!==el.value.trim())el.value=m[0]});
- const go=async mode=>{const email=cleanEm($("#em").value),password=$("#pw").value;
-  const r=mode==="in"?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
-  if(r.error)return $("#msg").textContent=r.error.message;
-  if(mode==="up"&&!r.data.session)return $("#msg").textContent="تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.";
-  boot();};
+ const go=async mode=>{const email=cleanEm($("#em").value),password=$("#pw").value,b=$(mode==="in"?"#in":"#up"),o=b.innerHTML,m=$("#msg");
+  if(!email||!password){m.className="err";return m.textContent="أدخل البريد الإلكتروني وكلمة المرور."}
+  m.className="err";m.textContent="";
+  $("#in").disabled=$("#up").disabled=true;b.innerHTML='<span class="lps"></span> '+(mode==="in"?"جارٍ الدخول…":"جارٍ الإنشاء…");
+  try{
+   const r=mode==="in"?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});
+   if(r.error){m.textContent=r.error.message;return}
+   if(mode==="up"&&!r.data.session){m.className="s-succeeded";m.textContent="تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.";return}
+   b.innerHTML="✔ تم بنجاح";m.className="s-succeeded";m.textContent="تم تسجيل الدخول، جارٍ فتح لوحتك…";
+   await boot();
+  }catch(e){m.textContent="تعذّر الاتصال، حاول مرة أخرى."}
+  finally{if(document.body.contains(b)){$("#in").disabled=$("#up").disabled=false;b.innerHTML=o}}};
  $("#in").onclick=()=>go("in");$("#up").onclick=()=>go("up");
 }
 
