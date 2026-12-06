@@ -167,6 +167,7 @@ h1{font-weight:800;letter-spacing:-.2px}
 <body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const SB_URL="https://hoevyebevrzzpyhwsrym.supabase.co";
 const SB_KEY="sb_publishable_r-bPf0YhysTF_NmgbxtBOQ_zeDoavH8";
@@ -420,7 +421,14 @@ const views={
  async providers(){
   const cfg=await q(sb.from("merchant_provider_configs").select("*").eq("merchant_id",mid).order("priority"));
   const cat=Object.values(providers);
-  return `<div class="card"><b>إعدادات التاجر</b>${table(["المزوّد","مفعّل","الأولوية","مرجع الحساب"],cfg.map(c=>`<tr><td>${esc(pname(c.provider_id))}</td><td>${c.enabled?"نعم":"لا"}</td><td>${c.priority}</td><td class="ltr">${esc(c.merchant_account_ref||"—")}</td></tr>`))}</div>
+  const uid=cat.find(p=>p.code==="usdt_trc20")?.id, uc=cfg.find(c=>c.provider_id===uid);
+  const usdtCard=uid?`<div class="card"><b>استقبال USDT (شبكة TRC20)</b>
+  <p class="mu">ضع عنوان محفظتك على شبكة TRON. تذهب الأموال مباشرة إلى محفظتك، ويتأكد النظام من التحويل على الشبكة تلقائياً. يعمل مع روابط الدفع بعملة USD (الحد الأدنى 1 USDT، ويُضاف كسر صغير للمبلغ لتمييز كل طلب).</p>
+  <div class="row"><input id="ua" class="ltr" dir="ltr" placeholder="T... عنوان TRC20" value="${esc(uc?.merchant_account_ref||"")}" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><label><input type="checkbox" id="ue" ${uc?.enabled?"checked":""}> تفعيل الدفع بـ USDT</label></div>
+  <div class="err" id="um"></div><div class="row"><button class="btn pr" id="ub">حفظ</button></div>
+  <p class="mu">تنبيه: تأكد من العنوان جيداً، فالتحويلات ذات الشبكة الخاطئة أو العنوان الخاطئ لا تُسترجع.</p></div>`:"";
+  return usdtCard+`<div class="card"><b>إعدادات التاجر</b>${table(["المزوّد","مفعّل","الأولوية","مرجع الحساب"],cfg.map(c=>`<tr><td>${esc(pname(c.provider_id))}</td><td>${c.enabled?"نعم":"لا"}</td><td>${c.priority}</td><td class="ltr">${esc(c.merchant_account_ref||"—")}</td></tr>`))}</div>
   <div class="card"><b>كتالوج المزودين المتاحين</b>${table(["المزوّد","الرمز","الحالة","نمط التكامل","استرداد","ويب هوك"],cat.map(p=>`<tr><td>${esc(p.display_name)}</td><td class="ltr">${esc(p.code)}</td><td>${tag(p.status)}</td><td>${esc(p.integration_mode)}</td><td>${p.supports_refunds?"✔":"—"}</td><td>${p.supports_webhooks?"✔":"—"}</td></tr>`))}</div>`;
  },
  async webhooks(){
@@ -470,7 +478,9 @@ function withdrawDone(amount){
  $("#bk").onclick=()=>{tab="wallet";boot()};
 }
 const WERR={"Invalid status transition":"لا يمكن تنفيذ هذا الإجراء على الحالة الحالية.","Not authorized":"غير مصرّح لك.","Only a new request can be cancelled":"يمكن إلغاء الطلب الجديد فقط.","Request not found":"الطلب غير موجود.","Insufficient balance":"الرصيد غير كافٍ.","Invalid amount":"المبلغ غير صالح.","Invalid bank name":"اسم المصرف غير صالح.","Invalid account holder name":"اسم صاحب الحساب غير صالح.","Invalid account number":"رقم الحساب غير صالح.","Wallet is not available":"المحفظة غير متاحة للسحب.","Merchant is not active":"حساب التاجر غير نشط.","Only owner or admin can request withdrawals":"طلب السحب للمالك أو المدير فقط."};
+let sweptAt=0;
 function bindActions(){
+ if(Date.now()-sweptAt>60000){sweptAt=Date.now();try{sb.functions.invoke("pay-usdt_trc20",{body:{action:"sweep"}}).catch(()=>{})}catch(e){}}
  document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
  if(tab==="admin"){
@@ -506,6 +516,18 @@ function bindActions(){
    window.wkey=null;withdrawDone(money(minor,c));
   };
  }
+ if(tab==="providers"&&$("#ub")){
+  $("#ub").onclick=async()=>{
+   const a=$("#ua").value.trim(),en=$("#ue").checked,m=$("#um");m.className="err";m.textContent="";
+   if(a&&!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a))return m.textContent="عنوان TRON غير صالح (يبدأ بحرف T ويتكون من 34 خانة).";
+   if(en&&!a)return m.textContent="أدخل العنوان قبل التفعيل.";
+   $("#ub").disabled=true;
+   const {error}=await sb.rpc("set_usdt_config",{p_merchant:mid,p_address:a,p_enabled:en});
+   $("#ub").disabled=false;
+   if(error)return m.textContent=({"not allowed":"للمالك أو المدير فقط.",invalid_address:"عنوان TRON غير صالح."})[error.message]||error.message;
+   m.className="s-succeeded";m.textContent="تم الحفظ.";
+  };
+ }
  if(tab==="links"){
   $("#lb").onclick=async()=>{
    const c=$("#lc").value,a=$("#la").value,box=$("#lr");
@@ -527,8 +549,9 @@ function bindActions(){
 }
 
 
-const PAY={};
+const PAY={usdt_trc20:{name:"USDT (شبكة TRC20)",fields:[],usdt:true}};
 async function payView(tok,p){
+ p=p||Object.keys(PAY)[0];
  const cfg=PAY[p];
  const page=h=>app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1>${h}</div>`;
  const bad=m=>page(`<p class="err">${m}</p>`);
@@ -550,7 +573,7 @@ async function payView(tok,p){
  const formStep=(msg="")=>{
   page(`${head}${l.amount_minor?`<p style="font-size:26px;margin:8px 0"><b>${money(l.amount_minor,l.currency)}</b></p>`:`<div class="row"><input id="pa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ (${esc(l.currency)})"></div>`}
   ${cfg.fields.map(([k,lb,ty,ph])=>`<div class="row"><input id="f_${k}" type="${ty}" inputmode="numeric" class="ltr" placeholder="${lb} — ${ph}" value="${esc(vals[k]||"")}"></div>`).join("")}
-  <div class="err" id="pe">${esc(msg)}</div><button class="btn pr" id="pg" style="width:100%">${cfg.otp?"إرسال رمز التحقق":"المتابعة للدفع"}</button>`);
+  <div class="err" id="pe">${esc(msg)}</div><button class="btn pr" id="pg" style="width:100%">${cfg.otp?"إرسال رمز التحقق":cfg.usdt?"المتابعة للدفع بـ USDT":"المتابعة للدفع"}</button>`);
   $("#pg").onclick=async()=>{
    const err=$("#pe");err.textContent="";
    if(!l.amount_minor){const a=parseFloat($("#pa").value);if(!(a>0))return err.textContent="أدخل مبلغاً صحيحاً.";amountMinor=toMinor(a,l.currency)}
@@ -558,11 +581,41 @@ async function payView(tok,p){
    $("#pg").disabled=true;
    try{
     const r=await call({action:"start",amount_minor:amountMinor,...vals});
+    if(cfg.usdt){usdtStep(r);return}
     if(r.url){location.href=r.url;return}
     if(!cfg.otp)throw new Error("تعذّر بدء عملية الدفع.");
     ref=r.ref;otpStep();
    }catch(e){$("#pg").disabled=false;err.textContent=e.message}
   };
+ };
+ let pollT=null;
+ const usdtStep=r=>{
+  clearInterval(pollT);
+  let qr="";try{const q=qrcode(0,"M");q.addData(r.address);q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
+  page(`${head}
+  <p class="mu">أرسل المبلغ التالي <b>بالضبط</b> (مع الكسور) بعملة USDT عبر شبكة <b>TRC20 (TRON)</b> فقط:</p>
+  ${copyBtn(r.amount)}
+  <p class="mu">إلى العنوان:</p>
+  ${copyBtn(r.address)}
+  ${qr?`<div style="max-width:180px;margin:12px auto;background:#fff;padding:6px;border-radius:10px">${qr}</div>`:""}
+  <p class="mu">⚠ إرسال مبلغ مختلف أو عبر شبكة أخرى (ERC20, BEP20…) لن يُحتسب ولا يمكن استرجاعه. إن كانت محفظتك تخصم رسوم الشبكة من المبلغ فزد عليه ليصل المبلغ كاملاً.</p>
+  <p id="ps_" class="mu" style="text-align:center">بانتظار التحويل… <span id="pt_" class="ltr"></span></p>
+  <div class="row"><button class="btn" id="pb">إلغاء</button></div>`);
+  const exp=new Date(r.expires_at).getTime(),pt=$("#pt_"),ps=$("#ps_");
+  $("#pb").onclick=()=>{clearInterval(pollT);formStep()};
+  const tick=()=>{const t=Math.max(0,exp-Date.now()),m=Math.floor(t/60000),s=Math.floor(t%60000/1000);if(pt)pt.textContent=m+":"+String(s).padStart(2,"0")};
+  let busy=false;
+  const poll=async()=>{
+   if(busy||!$("#ps_"))return clearInterval(pollT);busy=true;tick();
+   try{
+    const x=await call({action:"status",ref:r.ref});
+    if(x.status==="succeeded"){clearInterval(pollT);return done(money(amountMinor,l.currency))}
+    if(x.status==="expired"||x.status==="failed"){clearInterval(pollT);page(`${head}<p class="err">انتهت مهلة الدفع. إن كنت قد حوّلت المبلغ فتواصل مع التاجر مع إرفاق رقم العملية (TXID).</p><button class="btn pr" id="pr_" style="width:100%">بدء عملية جديدة</button>`);$("#pr_").onclick=()=>formStep();return}
+    if(x.status==="confirming"&&ps)ps.textContent="تم رصد التحويل، بانتظار تأكيد الشبكة…";
+   }catch(e){}
+   busy=false;
+  };
+  pollT=setInterval(poll,5000);setInterval(tick,1000);
  };
  const otpStep=(msg="")=>{
   page(`${head}<p style="font-size:26px;margin:8px 0"><b>${money(amountMinor,l.currency)}</b></p>
