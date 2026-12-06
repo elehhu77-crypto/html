@@ -401,6 +401,7 @@ const views={
   <div class="card" id="pl"></div><div id="pd"></div>`;
  },
  async links(){
+  const lkTok=x=>x.token||x.public_token||x.link_token||"";
   const r=await q(sb.from("payment_links").select("*").eq("merchant_id",mid).order("created_at",{ascending:false}));
   const cf=await q(sb.from("merchant_provider_configs").select("provider_id,enabled,merchant_account_ref").eq("merchant_id",mid));
   const gws=Object.values(providers).filter(g=>cf.some(c=>c.provider_id===g.id&&c.enabled));
@@ -408,7 +409,7 @@ const views={
   const gwOpts=gws.map((g,i)=>`<option value="${esc(g.code)}" ${okGw(g)?"":"disabled"}>${esc(g.display_name)}${okGw(g)?"":" (قريباً)"}</option>`).join("");
   const gwName=c=>c?(Object.values(providers).find(g=>g.code===c)?.display_name||c):"أي بوابة";
   return `<div class="card"><b>إنشاء رابط دفع</b><div class="row" style="margin-top:10px"><input id="lt" placeholder="العنوان"><input id="la" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار الليبي (اتركه فارغاً لمبلغ مفتوح)"><select id="lc" disabled aria-label="العملة"><option value="LYD">LYD — دينار ليبي</option></select><select id="lp" aria-label="بوابة الدفع">${gwOpts||`<option value="">لا توجد بوابة مفعّلة</option>`}</select><button class="btn pr" id="lb">إنشاء</button></div><div id="lr"></div></div>
-  <div class="card">${table(["العنوان","المبلغ","البوابة","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${esc(gwName(x.provider_code))}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط.</p></div>`;
+  <div class="card">${table(["العنوان","المبلغ","البوابة","الحالة","ينتهي","أُنشئ",""],r.map(x=>`<tr><td>${esc(x.title||"—")}</td><td>${x.amount_minor?money(x.amount_minor,x.currency):"مفتوح"}</td><td>${esc(gwName(x.provider_code))}</td><td>${tag(x.status)}</td><td>${dt(x.expires_at)}</td><td>${dt(x.created_at)}</td><td>${x.status==="active"?`${lkTok(x)?`<button class="btn pr" data-cl="${esc(lkTok(x))}">نسخ الرابط</button> `:""}<button class="btn" data-dl="${x.id}">تعطيل</button>`:""}</td></tr>`))}<p class="mu">${r.some(x=>x.status==="active"&&lkTok(x))?"يمكنك نسخ رابط الدفع في أي وقت ما دام الرابط فعّالاً. بعد التعطيل أو انتهاء الصلاحية لا يمكن نسخه.":"ملاحظة: الرابط الكامل يظهر مرة واحدة عند الإنشاء فقط."}</p></div>`;
  },
  async mcp(){
   const u=SB_URL+"/functions/v1/mcp";
@@ -586,6 +587,7 @@ function bindActions(){
    const url=location.origin+location.pathname+"?pay="+data;
    box.innerHTML=`<p class="s-succeeded">تم الإنشاء. انسخ الرابط الآن:</p>${copyBtn(url)}`;
   };
+  document.querySelectorAll("[data-cl]").forEach(b=>b.onclick=async()=>{const u=location.origin+location.pathname+"?pay="+b.dataset.cl;try{await navigator.clipboard.writeText(u);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ";prompt("انسخ الرابط:",u)}setTimeout(()=>b.textContent="نسخ الرابط",1500)});
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc("disable_payment_link",{p_link:b.dataset.dl});if(error)alert(error.message);else render(true)});
  }
  if(tab==="keys"){
@@ -622,7 +624,7 @@ async function payView(tok,p){
   if(data&&data.error)throw new Error(data.error);
   return data||{};
  };
- const done=m=>page(`<div style="text-align:center"><div style="font-size:52px;color:var(--ok)">✔</div><h2>تمت عملية الدفع</h2><p><b>${esc(m)}</b></p><p class="mu">شكراً لك، يمكنك إغلاق هذه الصفحة.</p></div>`);
+ const done=(m,tx)=>page(`<div style="text-align:center"><div style="font-size:52px;color:var(--ok)">✔</div><h2>تم تأكيد الدفع</h2><p><b>${esc(m)}</b></p>${tx?`<p class="mu">رقم العملية (TXID):<br><span class="ltr" style="word-break:break-all;font-size:12px">${esc(tx)}</span></p>`:""}<p class="mu">شكراً لك، يمكنك إغلاق هذه الصفحة.</p></div>`);
  let amountMinor=l.amount_minor?Number(l.amount_minor):null,ref=null,vals={};
  const formStep=(msg="")=>{
   page(`${head}${l.amount_minor?`<p style="font-size:26px;margin:8px 0"><b>${money(l.amount_minor,l.currency)}</b></p>`:`<div class="row"><input id="pa" type="number" inputmode="decimal" min="0" step="0.001" placeholder="المبلغ (${esc(l.currency)})"></div>`}
@@ -645,9 +647,12 @@ async function payView(tok,p){
    }catch(e){$("#pg").disabled=false;err.textContent=e.message}
   };
  };
- let pollT=null;
+ const SK="lp_inv_"+tok,saveInv=r=>{try{localStorage.setItem(SK,JSON.stringify(r))}catch(e){}},loadInv=()=>{try{return JSON.parse(localStorage.getItem(SK)||"null")}catch(e){return null}},clearInv=()=>{try{localStorage.removeItem(SK)}catch(e){}};
+ let pollT=null,tickT=null,visH=null;
  const usdtStep=r=>{
-  clearInterval(pollT);
+  clearInterval(pollT);clearInterval(tickT);
+  if(visH){document.removeEventListener("visibilitychange",visH);window.removeEventListener("pageshow",visH)}
+  saveInv(r);if(r.fiat_minor)amountMinor=Number(r.fiat_minor);
   let qr="";try{const q=qrcode(0,"M");q.addData(r.address);q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
   page(`${head}
   ${r.rate?`<p style="margin:6px 0 2px">قيمة الفاتورة: <b>${money(r.fiat_minor,r.fiat_currency)}</b></p><p class="mu" style="margin:0 0 10px">سعر الصرف: 1 USD = <span class="ltr">${esc(r.rate)}</span> ${esc(r.fiat_currency)} (مثبّت لهذه العملية)</p>`:""}
@@ -660,20 +665,22 @@ async function payView(tok,p){
   <p id="ps_" class="mu" style="text-align:center">بانتظار التحويل… <span id="pt_" class="ltr"></span></p>
   <div class="row"><button class="btn" id="pb">إلغاء</button></div>`);
   const exp=new Date(r.expires_at).getTime(),pt=$("#pt_"),ps=$("#ps_");
-  $("#pb").onclick=()=>{clearInterval(pollT);formStep()};
+  $("#pb").onclick=()=>{clearInterval(pollT);clearInterval(tickT);clearInv();formStep()};
   const tick=()=>{const t=Math.max(0,exp-Date.now()),m=Math.floor(t/60000),s=Math.floor(t%60000/1000);if(pt)pt.textContent=m+":"+String(s).padStart(2,"0")};
   let busy=false;
   const poll=async()=>{
    if(busy||!$("#ps_"))return clearInterval(pollT);busy=true;tick();
    try{
     const x=await call({action:"status",ref:r.ref});
-    if(x.status==="succeeded"){clearInterval(pollT);return done(money(amountMinor,l.currency))}
-    if(x.status==="expired"||x.status==="failed"){clearInterval(pollT);page(`${head}<p class="err">انتهت مهلة الدفع. إن كنت قد حوّلت المبلغ فتواصل مع التاجر مع إرفاق رقم العملية (TXID).</p><button class="btn pr" id="pr_" style="width:100%">بدء عملية جديدة</button>`);$("#pr_").onclick=()=>formStep();return}
+    if(x.status==="succeeded"){clearInterval(pollT);clearInterval(tickT);clearInv();return done(money(amountMinor,l.currency),x.txid)}
+    if(x.status==="expired"||x.status==="failed"){clearInterval(pollT);clearInterval(tickT);clearInv();page(`${head}<p class="err">انتهت مهلة الدفع. إن كنت قد حوّلت المبلغ فتواصل مع التاجر مع إرفاق رقم العملية (TXID).</p><button class="btn pr" id="pr_" style="width:100%">بدء عملية جديدة</button>`);$("#pr_").onclick=()=>formStep();return}
     if(x.status==="confirming"&&ps)ps.textContent="تم رصد التحويل، بانتظار تأكيد الشبكة…";
    }catch(e){}
    busy=false;
   };
-  pollT=setInterval(poll,5000);setInterval(tick,1000);
+  pollT=setInterval(poll,4000);tickT=setInterval(tick,1000);tick();poll();
+  visH=()=>{if(document.visibilityState!=="hidden")poll()};
+  document.addEventListener("visibilitychange",visH);window.addEventListener("pageshow",visH);
  };
  const otpStep=(msg="")=>{
   page(`${head}<p style="font-size:26px;margin:8px 0"><b>${money(amountMinor,l.currency)}</b></p>
@@ -694,6 +701,20 @@ async function payView(tok,p){
    }catch(e){$("#pc").disabled=false;err.textContent=e.message}
   };
  };
+ const sv=loadInv();
+ if(sv&&sv.ref){
+  try{
+   const x=await call({action:"status",ref:sv.ref});
+   if(x.status==="succeeded"){clearInv();return done(money(Number(sv.fiat_minor)||amountMinor,l.currency),x.txid)}
+   if((x.status==="pending"||x.status==="confirming"||!x.status)&&new Date(sv.expires_at).getTime()>Date.now()){return usdtStep(sv)}
+  }catch(e){if(new Date(sv.expires_at).getTime()>Date.now())return usdtStep(sv)}
+  clearInv();
+ }
+ if(cfg.usdt&&l.amount_minor&&(l.currency==="USD"||fxr)){
+  page(`${head}<p class="mu" style="text-align:center">جاري تجهيز بيانات التحويل…</p>`);
+  try{const r=await call({action:"start",amount_minor:amountMinor});return usdtStep(r)}
+  catch(e){return formStep(e.message)}
+ }
  formStep();
 }
 sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")cclear();if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
