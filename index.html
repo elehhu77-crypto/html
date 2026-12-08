@@ -209,6 +209,17 @@ button.gl:active{background:var(--pr2)}
 .gdoc p .ltr{display:block;overflow-wrap:anywhere;word-break:break-all;margin-top:6px;font-size:13px}
 .gdoc p .mt{display:inline-block;margin-top:0}
 .gdoc h4 .ltr{font-weight:600}
+/* home: service cards */
+.hm{margin:6px 2px 14px}.hm h2{margin:0;font-size:22px;font-weight:800}.hm p{margin:4px 0 0}
+.hmg{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.hmg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card.svc{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:20px 18px;min-height:104px;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-appearance:none;appearance:none}
+button.card.svc:active{transform:scale(.985);background:var(--pr2)}
+.svc .si{width:52px;height:52px;border-radius:16px;background:var(--pr2);color:var(--pr);display:grid;place-items:center;flex:none}
+.svc .si svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.svc .st{flex:1;min-width:0}.svc .st b{display:block;font-size:17px;font-weight:800;margin-bottom:4px}.svc .st span{font-size:13px;display:block}
+.svc .chv{width:20px;height:20px;flex:none;fill:none;stroke:var(--mu);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card.svc.off{opacity:.7;cursor:default}
 </style>
 </head>
 <body>
@@ -228,7 +239,22 @@ const money=(m,c)=>{const d=c==="LYD"?3:2;return (Number(m)/10**d).toLocaleStrin
 const dt=v=>v?new Date(v).toLocaleString("ar-LY",{dateStyle:"medium",timeStyle:"short"}):"—";
 const table=(h,rows,cls)=>rows.length?`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:`<p class="mu">لا توجد بيانات.</p>`;
 
-let user=null, memberships=[], mid=null, tab="overview", providers={}, isAdmin=false, adminFilter="";
+let user=null, memberships=[], mid=null, tab="overview", providers={}, isAdmin=false, adminFilter="", sect=null;
+
+function homeView(){
+ const m=memberships.find(x=>x.merchant_id===mid);
+ app.innerHTML=`<header><div class="brand"><h1>LibyaPay Hub</h1></div><div class="hr">
+ ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b class="mn">${esc(m?.merchants.display_name||"")}</b>`}
+ <button class="btn sm" id="out">خروج</button></div></header>
+ <main><div class="hm"><h2>الخدمات</h2><p class="mu">اختر الخدمة التي تريد استخدامها.</p></div>
+ <div class="hmg">
+  <button class="card svc" id="s-gw"><div class="si"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></div><div class="st"><b>API بوابات الدفع</b><span class="mu">المدفوعات، روابط الدفع، المحفظة، مفاتيح API وربط البوابات.</span></div><svg class="chv" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="card svc off" aria-disabled="true"><div class="si"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></div><div class="st"><b>API كروتي</b><span class="mu">خدمة جديدة قيد التجهيز.</span></div><span class="tag s-testing">قريباً</span></div>
+ </div></main>`;
+ $("#s-gw").onclick=()=>{sect="gw";shell();window.scrollTo(0,0)};
+ if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;homeView()};
+ $("#out").onclick=async()=>{if(!await askConfirm("تسجيل الخروج","هل تريد الخروج من حسابك؟","خروج",true))return;await sb.auth.signOut();sect=null;cclear();loginView()};
+}
 
 function loginView(msg=""){
  app.innerHTML=`<div class="card ctr"><h1>LibyaPay Hub</h1><p class="mu">تسجيل دخول التاجر</p>
@@ -267,7 +293,7 @@ async function boot(){
  const {data:pc}=await sb.from("provider_catalog").select("*");
  providers=Object.fromEntries((pc||[]).map(p=>[p.id,p]));
  if(!mid||!memberships.find(m=>m.merchant_id===mid))mid=memberships[0]?.merchant_id||null;
- shell();
+ sect?shell():homeView();
 }
 
 function askConfirm(title,msg,okLabel,danger){
@@ -317,10 +343,11 @@ function shell(){
  <div class="sheet" id="sh"><div class="bd"></div><div class="pn"><div class="grab"></div><div class="sg">${rest.map(k=>`<button data-t="${k}" class="${k===cur?"on":""}">${ico(k)}<span>${allowed[k]}</span></button>`).join("")}</div><p class="mu ltr em2">${esc(user.email)}</p></div></div>`:"";
  app.innerHTML=`<header><div class="brand"><h1>LibyaPay Hub</h1></div><div class="hr">
  ${memberships.length>1?`<select id="ms">${memberships.map(x=>`<option value="${x.merchant_id}" ${x.merchant_id===mid?"selected":""}>${esc(x.merchants.display_name)}</option>`).join("")}</select>`:`<b class="mn">${esc(m?.merchants.display_name||"")}</b>`}
- <span class="mu ltr em">${esc(user.email)}</span><button class="btn sm" id="out">خروج</button></div></header>
+ <button class="btn sm" id="hm">الرئيسية</button><button class="btn sm" id="out">خروج</button></div></header>
  <main>${hasTabs?`<nav class="tabs">${keys.map(k=>`<button data-t="${k}" class="${k===cur?"on":""}">${allowed[k]}</button>`).join("")}</nav><div id="view">${skeleton(tab)}</div>`
  :`<div class="card"><p>حسابك غير مرتبط بأي تاجر بعد.</p><p class="mu">يجب إضافة سجل لك في جدول <code>merchant_users</code> من لوحة Supabase أو من الإدارة.</p></div>`}</main>${bn}`;
- $("#out").onclick=async()=>{if(!await askConfirm("تسجيل الخروج","هل تريد الخروج من حسابك؟","خروج",true))return;await sb.auth.signOut();cclear();loginView()};
+ $("#out").onclick=async()=>{if(!await askConfirm("تسجيل الخروج","هل تريد الخروج من حسابك؟","خروج",true))return;await sb.auth.signOut();sect=null;cclear();loginView()};
+ $("#hm").onclick=()=>{sect=null;homeView();window.scrollTo(0,0)};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;shell()};
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;docGw="";shell();window.scrollTo(0,0)});
  if($("#mo"))$("#mo").onclick=()=>$("#sh").classList.add("on");
@@ -824,7 +851,7 @@ async function payView(tok,p){
  }
  formStep();
 }
-sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")cclear();if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
+sb.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT"){sect=null;cclear()}if(e==="SIGNED_OUT"&&!new URLSearchParams(location.search).get("pay"))loginView()});
 
 function labelCells(){document.querySelectorAll("table").forEach(t=>{const hs=[...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(hs[i]&&!td.dataset.label)td.dataset.label=hs[i]}))})}
 new MutationObserver(labelCells).observe(app,{childList:true,subtree:true});
