@@ -250,6 +250,7 @@ function homeView(){
  <div class="hmg">
   <button class="card svc" id="s-gw"><div class="si"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></div><div class="st"><b>API بوابات الدفع</b><span class="mu">المدفوعات، روابط الدفع، المحفظة، مفاتيح API وربط البوابات.</span></div><svg class="chv" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
   <div class="card svc off" aria-disabled="true"><div class="si"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></div><div class="st"><b>API كروتي</b><span class="mu">خدمة جديدة قيد التجهيز.</span></div><span class="tag s-testing">قريباً</span></div>
+  <div class="card svc off" aria-disabled="true"><div class="si"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 18h4M9 8h6M9 11.5h4"/></svg></div><div class="st"><b>API SMS OTP</b><span class="mu">رسائل رمز التحقق عبر ليبيانا والمدار.</span></div><span class="tag s-testing">قريباً</span></div>
  </div></main>`;
  $("#s-gw").onclick=()=>{sect="gw";shell();window.scrollTo(0,0)};
  if($("#ms"))$("#ms").onchange=e=>{mid=e.target.value;homeView()};
