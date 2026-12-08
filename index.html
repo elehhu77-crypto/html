@@ -407,7 +407,7 @@ const views={
 
  async docs(){
   const BASE=SB_URL+"/functions/v1/payment-api", FN=SB_URL+"/functions/v1";
-  const cb=(t,c)=>`<div class="cb"><div class="cbh"><span class="mu">${t}</span><button class="btn sm" data-cp>نسخ</button></div><pre>${esc(c)}</pre></div>`;
+  const cb=(t,c)=>`<div class="cb"><div class="cbh"><span class="mu">${t}</span><span style="display:flex;gap:6px"><button class="btn sm" data-sv>حفظ</button><button class="btn sm" data-cp>نسخ</button></span></div><pre>${esc(c)}</pre></div>`;
   const ep=(m,path,txt)=>`<p><span class="tag mt">${m}</span><span class="ltr">${esc(path)}</span></p><p class="mu">${txt}</p>`;
   const box=(t,body,open)=>`<details class="dc" ${open?"open":""}><summary>${t}</summary><div class="db">${body}</div></details>`;
   const J=o=>JSON.stringify(o,null,2);
@@ -591,6 +591,13 @@ const WERR={"Invalid status transition":"لا يمكن تنفيذ هذا الإ�
 let sweptAt=0;
 function bindActions(){
  if(Date.now()-sweptAt>60000){sweptAt=Date.now();try{sb.functions.invoke("pay-usdt_trc20",{body:{action:"sweep"}}).catch(()=>{})}catch(e){}}
+ document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{
+  const bx=b.closest(".cb"),t=bx.querySelector("pre").textContent,ti=bx.querySelector(".cbh .mu").textContent.trim();
+  const isSh=/^\s*curl\b/.test(t);let isJ=false;if(!isSh){try{JSON.parse(t);isJ=true}catch(e){}}
+  const ext=isSh?"sh":isJ?"json":"txt";
+  const nm=(ti.replace(/[^\w\u0600-\u06FF]+/g,"_").replace(/^_+|_+$/g,"")||"code")+"."+ext;
+  try{const u=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);b.textContent="تم الحفظ"}catch(e){b.textContent="تعذّر الحفظ"}
+  setTimeout(()=>b.textContent="حفظ",1500)});
  document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const t=b.closest(".cb").querySelector("pre").textContent;try{await navigator.clipboard.writeText(t);b.textContent="تم النسخ"}catch(e){b.textContent="تعذّر النسخ"}setTimeout(()=>b.textContent="نسخ",1500)});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;shell();window.scrollTo(0,0)});
  document.querySelectorAll("[data-dg]").forEach(b=>b.onclick=()=>{docGw=b.dataset.dg||"";render();window.scrollTo(0,0)});
