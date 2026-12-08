@@ -449,7 +449,8 @@ const views={
   const extra=Object.values(providers||{}).filter(g=>!Object.values(GWD).some(d=>d.re.test((g.code||"")+" "+(g.display_name||""))));
   const gwList=`<div class="card"><div class="gwh"><div class="gi"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></div><div><h3>بوابات الدفع</h3><p class="mu">اختر بوابة لعرض تفاصيل الربط معها.</p></div></div>
    ${Object.entries(GWD).map(([k,d])=>gwRow(k,d.name,d.av,d.sub)).join("")}
-   ${extra.map(g=>gwRow("",esc(g.display_name),esc((g.display_name||"?").trim().charAt(0)),"التوثيق قريباً")).join("")}</div>`;
+   ${extra.map(g=>gwRow("",esc(g.display_name),esc((g.display_name||"?").trim().charAt(0)),"التوثيق قريباً")).join("")}
+   ${gwRow("","كروتي API","ك","قريباً")}</div>`;
 
   const general=`<p>كل المبالغ بالوحدة الصغرى (<span class="ltr">amount_minor</span>): الدينار الليبي بثلاث خانات عشرية، فـ 30.000 د.ل = <span class="ltr">30000</span>. الدولار واليورو بخانتين.</p>
   <p>عنوان الـ API: <span class="ltr">${esc(BASE)}</span></p>
